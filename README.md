@@ -1,7 +1,9 @@
 # FLÜGELSCHLAG
 A concert grand as a plugin: every string partial by partial, the wood and the action, everything calculated while you play, no samples.
 
-In the making: a first test version of the plugin. Windows, Mac (VST3, AU, standalone) and Linux (VST3, LV2, standalone).
+Windows (VST3), Mac (VST3, AU, standalone) and Linux (VST3, LV2, standalone). Downloads: https://swtdr34mz-afk.github.io
+
+The panel: OUT (VOLUME, WIDTH), GRAND (FELT, TOUCH, SUSTAIN, STRINGS), TONE (BASS, AIR), ROOM (STAGE, HALL, TIME, COLOUR), and the two lamps SAG and CLEAN UP.
 
 Build: `git clone --recursive`, then `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release`.
 

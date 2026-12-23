@@ -1,7 +1,7 @@
 # HANDOFF – FLÜGELSCHLAG
 
-**Stand 23.12.2026:** Erste Testversion des Plugins: Engine V4 (Klang vom Auftraggeber gelobt), GUI in schwarzem Klavierlack mit offenem Flügel, PR mit Labels `test` und `hold` (baut nur Windows).
-**Nächster Schritt:** Rückmeldung zur Testversion in der DAW. Danach Homepage-Karte, Manual, Release (`hold` und `test` weg).
+**Stand 23.12.2026:** Klang und GUI abgenommen, 1.0 geht raus. Homepage-Karte, Manual und Bild stehen im Homepage-Repo (Texte in `tools/manuals/content.py`, daraus kommt `src/ManualText.h`).
+**Nächster Schritt:** Rückmeldungen der User abwarten, dann die offenen Punkte unten.
 
 **Entschieden:** Keine Samples im Plugin. Erst Klang, dann GUI. Klangziel ist das Yamaha-Klavier des Auftraggebers (Aufnahmen nur zum Vergleichen, nicht im Repo). SAG und CLEAN UP gehören dazu, ab Werk an (SAG HEAVY wie NACHTEULE).
 **Rückmeldungen:** V1 „20 % Klavier“. V2 gummiartig, Knacken. V3 „wir kommen der Sache näher“.
