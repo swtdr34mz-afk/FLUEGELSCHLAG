@@ -49,7 +49,7 @@ public:
     void clear() { toneE = haloE = 0; haloG = 1; for (int i = 0; i < NK; i++) { Key &q = k[i]; q.m.clear(); q.open.clear(); q.at.stop(); q.on = q.held = q.openOn = false; q.damp = q.openDamp = LO + i > LASTDAMPER ? 0.f : 1.f; q.old = q.oldTo = 0; lv[i] = 0; } }
     int strikes(int i) const { return hits[i]; } bool open(int i) const { return k[i].held || (rest < .5f && lv[i] > 1e-4f); } bool held(int m) const { return m >= LO && m <= HI && k[m - LO].held; }
     // under the pedal: bass notes nobody holds any more, near the new one, fade as if the felt brushed them
-    void tidy(int m, float how) { for (int i = 0; i < NK && LO + i < 56; i++) if (LO + i != m && k[i].on && !k[i].held) k[i].oldTo = .10f * how; }
+    void tidy(int m, float how) { for (int i = 0; i < NK && LO + i < 56; i++) if (LO + i != m && k[i].on && !k[i].held) k[i].oldTo = .19f * how; }
     // cut: how far the ground tones of this note step back
     void noteOn(int m, float v, float cut = 0) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float c = std::clamp(3 + (layer(v) - 3) * vo.dynamic + vo.hardness * 1.6f - vo.soft * 1.1f, 0.f, 4.15f);
         // the level of the stroke; its colour may come from a softer or harder one
@@ -72,8 +72,8 @@ public:
     int sounding() const { int n = 0; for (int i = 0; i < NK; i++) n += k[i].on; return n; }
     void render(float *L, float *R, int n) { while (n > 0) { const int N = std::min(n, BLK); part(L, R, N); L += N; R += N; n -= N; } }
 private:
-    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f);
-        for (int i = 0; i < NK; i++) { Key &q = k[i]; q.damp += (target(i) - q.damp) * gl; if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; q.old += (q.oldTo - q.old) * gl * .15f; busy = true; float l[BLK]{}, r[BLK]{};
+    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f), land = 1 - std::exp(-(float)N * dt / .035f); /* a damper leaves at once, but its felt settles softly */
+        for (int i = 0; i < NK; i++) { Key &q = k[i]; { const float t = target(i); q.damp += (t - q.damp) * (t > q.damp ? land : gl); } if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; q.old += (q.oldTo - q.old) * gl * .15f; busy = true; float l[BLK]{}, r[BLK]{};
             q.m.run2(nullptr, l, r, N, std::max(q.damp, q.old), dt); if (q.at.on()) q.at.run(l, r, N); for (int j = 0; j < N; j++) { all[j] += own[i][j] = .5f * (l[j] + r[j]); L[j] += l[j]; R[j] += r[j]; }
             if (++q.polls % 16 == 0) { const float en = q.m.energy(); lv[i] = std::sqrt(en); if (en < 1e-13f && !q.at.on()) { q.on = false; lv[i] = 0; q.m.clear(); } } }
         // the open strings: only keys that do not sound themselves answer (a played string is there already). They are summed apart, so

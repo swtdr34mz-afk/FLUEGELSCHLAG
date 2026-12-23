@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.
 
 ## 1.0
 - First version: a concert grand, calculated while you play. Every string partial by partial, set by measurements of a real grand. No samples.
