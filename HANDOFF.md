@@ -1,7 +1,7 @@
 # HANDOFF – FLÜGELSCHLAG
 
-**Stand 23.12.2026:** 1.0 ist draußen. PR „A released key rings on“ (Branch `damper`, Labels `test` und `hold`): Loslassen klingt nach, Korpus (`core/Case.h`, Pegel `BOX`), wandernde Teiltöne (`SWAY`), Metallschimmer (`SHINE`), Stimmung enger.
-**Nächster Schritt:** Rückmeldung zur Testversion. Dann `test`/`hold` weg, und im Homepage-Repo `tools/manuals/content.py` STRINGS und STAGE wie in `src/ManualText.h` ändern.
+**Stand 23.12.2026:** 1.1 freigegeben: Loslassen klingt nach, Korpus (`core/Case.h`, Pegel `BOX`), wandernde Teiltöne (`SWAY`), Metallschimmer (`SHINE`), Stimmung enger. Manual auf der Homepage angepasst.
+**Nächster Schritt:** Rückmeldungen der User abwarten, dann die offenen Punkte unten.
 
 **Entschieden:** Keine Samples im Plugin. Erst Klang, dann GUI. Klangziel ist das Yamaha-Klavier des Auftraggebers (Aufnahmen nur zum Vergleichen, nicht im Repo). SAG und CLEAN UP gehören dazu, ab Werk an (SAG HEAVY wie NACHTEULE).
 **Rückmeldungen:** V1 „20 % Klavier“. V2 gummiartig, Knacken. V3 „wir kommen der Sache näher“.
