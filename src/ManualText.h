@@ -1,0 +1,35 @@
+/* The offline manual of FLUEGELSCHLAG */
+#pragma once
+#include "SwtdHelp.h"
+
+static const swtd::ManLine kManual[] = {
+    { 'P', "A concert grand, calculated while you play. No samples: thousands of vibrating partials, set by measurements of a real grand. The lid is open, so you can watch hammers, dampers and strings.", "" },
+    { 'H', "A sound in 10 seconds", "" },
+    { 'R', "STEP 1 Load it", "Put FLUEGELSCHLAG on an instrument track. It's under the maker swtdr34mz." },
+    { 'R', "STEP 2 Play soft, then hard", "The tone gets brighter with your touch, not only louder." },
+    { 'R', "STEP 3 Use the pedal", "Half pedal works too, if your pedal can do it. The left pedal (CC 67) makes the hammers softer." },
+    { 'H', "The front", "" },
+    { 'R', "SAG", "How heavy the keys feel: off, light, medium, heavy. Soft notes arrive a little later, hard chords pull the level down and it blooms again. It belongs to your keyboard, not to the sound." },
+    { 'R', "CLEAN UP", "Keeps low chords and long pedals clear. The lowest note stays full, the ones above it make room, and an old bass fades when a new one comes." },
+    { 'R', "THE DISPLAY", "Click it for the list of sounds. The arrows go one by one." },
+    { 'R', "SAVE", "Type a name, press Enter: the sound is yours and stays through every update." },
+    { 'S', "OUT", "" },
+    { 'R', "VOLUME", "What goes out. It is not part of a sound." },
+    { 'R', "WIDTH", "From mono in the middle to wider than the grand itself." },
+    { 'S', "GRAND", "" },
+    { 'R', "FELT", "The hammers' felt. Left is soft and round, right is hard and bright. Counts from the next note." },
+    { 'R', "TOUCH", "How much brighter a hard key gets than a soft one. Counts from the next note." },
+    { 'R', "SUSTAIN", "How long the strings ring. Counts from the next note." },
+    { 'R', "STRINGS", "The open strings that sing along when the pedal is down." },
+    { 'S', "TONE", "" },
+    { 'R', "BASS", "The body, below 130 Hz." },
+    { 'R', "AIR", "Brilliance, above 4 kHz." },
+    { 'S', "ROOM", "" },
+    { 'R', "STAGE", "The early echoes of the floor and the walls around the grand." },
+    { 'R', "HALL", "How much hall is around you." },
+    { 'R', "TIME", "How long the hall rings." },
+    { 'R', "COLOUR", "The hall, dark or bright." },
+    { 'H', "Good to know", "" },
+    { 'R', "Drag, wheel, double click", "Up and down turns a knob, Shift makes it finer, a double click brings the start value back. Right click opens the menu for MIDI learn." },
+    { 'P', "The resonances were measured from the Salamander Grand Piano by Alexander Holm (CC BY 3.0). No recording is inside the plugin.", "" },
+};

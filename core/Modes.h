@@ -41,6 +41,7 @@ struct Onset {
     void set(int i, double f, double l) { const double r = std::exp(-l * dt), w = 2 * PI * f * dt; c[(size_t)i] = (float)(r * std::cos(w)); s[(size_t)i] = (float)(r * std::sin(w)); loss[(size_t)i] = (float)l; }
     void add(int i, float ar, float ai, float br, float bi) { lr[(size_t)i] += ar; li[(size_t)i] += ai; rr[(size_t)i] += br; ri[(size_t)i] += bi; }
     void start() { t = 0; live = nv; }
+    void stop() { live = 0; for (auto *v : { &lr, &li, &rr, &ri }) std::fill(v->begin(), v->end(), 0.f); }
     bool on() const { return live > 0; }
     void run(float *L, float *R, int N) { for (int v = 0; v < live; v++) { const size_t o = (size_t)v * 4; F4 a = F4::load(&lr[o]), b = F4::load(&li[o]), x = F4::load(&rr[o]), y = F4::load(&ri[o]); const F4 C = F4::load(&c[o]), S = F4::load(&s[o]);
             for (int j = 0; j < N; j++) { L[j] += sum(a); R[j] += sum(x); F4 q = a * C - b * S; b = a * S + b * C; a = q; q = x * C - y * S; y = x * S + y * C; x = q; }
