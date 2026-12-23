@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1
 - A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.
 - The grand has a body: the sound runs to and fro in the case, high notes leave their reflections behind. STAGE sets how much.
 - Low notes move: every partial wanders slowly between left and right.
