@@ -30,4 +30,16 @@ struct Guard{ int n=72,w=0,hold=0; std::vector<float> d[2],h; float low=1,rel=0;
   void reset(){ for(auto&v:d)v.assign(n,0.f); h.assign(n,1.f); sum=n; low=1; hold=0; w=0; }
   void run(float*x,float a){ const float want=a>.69f?.69f/a:1.f; if(want<=low){ low=want; hold=n; } else if(hold>0)hold--; else low+=(1-low)*rel;
     sum+=low-h[w]; h[w]=low; const float g=(float)(sum/n); for(int i=0;i<2;i++){ float y=d[i][w]; d[i][w]=x[i]; x[i]=std::clamp(y*g,-.7f,.7f); } if(++w>=n){ w=0; sum=0; for(float v:h)sum+=v; } } };
+// A stage: the first echoes of floor, walls and ceiling, worked out from the size of the room, the place of the instrument and two ears.
+// They tell the ear how big and how near something is, long before the reverb does.
+class Stage { struct Tap { int d; float a, b; int soft; }; std::vector<Tap> tap[2]; Line in[2], dull[2]; float lp[2][2]{}, k1 = .3f, k2 = .2f; public:
+    void prepare(double fs, double w = 15, double l = 22, double h = 9) { const double src[2][3] = { { w * .5 - .55, 5.2, 1.1 }, { w * .5 + .55, 5.6, 1.1 } }, ear[2][3] = { { w * .5 - .35, 8.6, 1.9 }, { w * .5 + .35, 8.6, 1.9 } }; for (int c = 0; c < 2; c++) { tap[c].clear(); in[c].size((int)(.16 * fs)); dull[c].size((int)(.16 * fs)); lp[c][0] = lp[c][1] = 0; }
+        k1 = (float)(1 - std::exp(-2 * PI * 6500 / fs)); k2 = (float)(1 - std::exp(-2 * PI * 2600 / fs));
+        for (int e = 0; e < 2; e++) for (int s = 0; s < 2; s++) { double near = 0; for (int q = 0; q < 3; q++) near += std::pow(src[s][q] - ear[e][q], 2); near = std::sqrt(near); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) for (int m = 0; m < 8; m++) {
+            const int o = std::abs(2 * x - (m & 1)) + std::abs(2 * y - ((m >> 1) & 1)) + std::abs(2 * z - ((m >> 2) & 1)); if (o < 1 || o > 3) continue; const double dx = ((m & 1) ? -src[s][0] : src[s][0]) + 2 * x * w - ear[e][0], dy = ((m & 2) ? -src[s][1] : src[s][1]) + 2 * y * l - ear[e][1], dz = ((m & 4) ? -src[s][2] : src[s][2]) + 2 * z * h - ear[e][2], d = std::sqrt(dx * dx + dy * dy + dz * dz), t = (d - near) / 343; if (t < .0025 || t > .15) continue;
+            const double side = std::clamp(.5 + (e ? .5 : -.5) * dx / d * 1.2, .12, 1.), g = near / d * std::pow(.74, o) * side; if (g > .045) tap[e].push_back({ (int)(t * fs), s ? 0.f : (float)g, s ? (float)g : 0.f, o > 1 }); } } }
+    void run(const float *x, float *y) { for (int c = 0; c < 2; c++) { lp[c][0] += (x[c] - lp[c][0]) * k1; lp[c][1] += (lp[c][0] - lp[c][1]) * k2; in[c].put(lp[c][0]); dull[c].put(lp[c][1]); }
+        for (int e = 0; e < 2; e++) { float s = 0; for (const auto &t : tap[e]) { const Line &q = t.soft ? dull[t.b > 0] : in[t.b > 0]; s += (t.a + t.b) * q.b[(size_t)((q.w - 1 - t.d) & q.m)]; } y[e] = s; } }
+    int echoes() const { return (int)(tap[0].size() + tap[1].size()); }
+};
 }

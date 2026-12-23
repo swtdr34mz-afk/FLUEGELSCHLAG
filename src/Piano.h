@@ -21,36 +21,43 @@ struct Voicing {
     float age = 1;       // no key like its neighbour
 };
 class Piano {
-    struct Key { StereoModes m, open; Onset at; std::vector<const grand::Part *> of; std::vector<float> shaken; const grand::Key *g = nullptr; float damp = 1, trim = 1, openDamp = 1; bool held = false, on = false, openOn = false; int polls = 0, looks = 0; };
+    struct Key { StereoModes m, open; Onset at; std::vector<const grand::Part *> of; std::vector<float> shaken; float mine[64]{}; int near = 0; float old = 0, oldTo = 0; const grand::Key *g = nullptr; float damp = 1, trim = 1, openDamp = 1; bool held = false, on = false, openOn = false; int polls = 0, looks = 0; };
     std::unique_ptr<Key[]> k{ new Key[NK] }; Voicing vo; double fs = 48000; float dt = 1 / 48000.f, rest = 1; Rng noise; int calm = 0; double freq0[NK]{};
 public:
     float lv[NK]{}; // for the panel
     double freq(int m) const { return freq0[m - LO]; }
     void prepare(double rate, const Voicing &v = Voicing(), unsigned serial = 11) { fs = rate; dt = (float)(1 / rate); vo = v; for (int i = 0; i < NK; i++) build(i, serial);
         pedal(0.f); for (int i = 0; i < NK; i++) k[i].damp = k[i].openDamp = LO + i > LASTDAMPER ? 0.f : 1.f; }
-    // the strongest mode of the ground tone sits beside its partial by some Hz: the tuner means that one
-    static double beside(const grand::Key *g) { double best = 0, r = 1; for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; if (P.n != 1) continue; for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const double e = (M.lr * M.lr + M.li * M.li + M.rr * M.rr + M.ri * M.ri) / M.loss; if (e > best) { best = e; r = P.ratio + M.shift / hz(g->midi); } } } return g->midi < 36 ? 1 : r; }
     void build(int i, unsigned serial) { Key &q = k[i]; q = Key(); const int m = LO + i; const grand::Key *g = grand::KEY; for (const auto &x : grand::KEY) if (std::abs(x.midi - m) < std::abs(g->midi - m)) g = &x; q.g = g; const bool own = g->midi == m;
-        Rng r; r.s = 9176u * (unsigned)(m + 3) + serial; for (int a = 0; a < 5; a++) r(); const double f1 = hz(m) * std::pow(2, (curve(scale::STRETCH, m) + .7 * r() * vo.age) / 1200), up = hz(m) / hz(g->midi), base = f1 / beside(g); freq0[i] = f1;
-        const double shaken = own ? 0 : vo.age, dampD = curveLog(scale::DAMPER, m), xd = curve(scale::STRIKE, m) * 1.12, mid = .5 * (1 - vo.width); int n = 0; for (int p = 0; p < g->parts; p++) if (grand::PART[g->part + p].ratio * base < fs * .42) n += grand::PART[g->part + p].count;
+        Rng r; r.s = 9176u * (unsigned)(m + 3) + serial; for (int a = 0; a < 5; a++) r(); const double f1 = hz(m) * std::pow(2, (curve(scale::STRETCH, m) + .7 * r() * vo.age) / 1200), up = hz(m) / hz(g->midi), base = f1 / g->tune; freq0[i] = f1;
+        const double shaken = own ? 0 : vo.age, dampD = curveLog(scale::DAMPER, m) * (m < 40 ? 1.25 : 1), xd = curve(scale::STRIKE, m) * 1.12, mid = .5 * (1 - vo.width); int n = 0; for (int p = 0; p < g->parts; p++) if (grand::PART[g->part + p].ratio * base < fs * .42) n += grand::PART[g->part + p].count;
         q.m.size(n); q.open.size(std::min(10, (int)g->parts)); int at = 0, op = 0;
-        for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; const double f = base * P.ratio; if (f >= fs * .42) break; const double dn = std::sin(P.n * PI * xd), dm = LO + i > LASTDAMPER ? 0 : dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000), beat = up * (1 + .2 * shaken * r()); double bigA = 0, bigL = 1, bigR = 0;
+        for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; const double f = base * P.ratio; if (f >= fs * .42) continue; const double dn = std::sin(P.n * PI * xd), dm = LO + i > LASTDAMPER ? 0 : dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000), beat = up * (1 + .2 * shaken * r()); double bigA = 0, bigL = 1, bigR = 0;
             for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const cplx l0(M.lr, M.li), r0(M.rr, M.ri), l = (l0 * (1 - mid) + r0 * mid) , rr = (r0 * (1 - mid) + l0 * mid); q.m.set2(at, fs, f + M.shift * beat, std::max((double)M.loss, m > 72 ? .12 * curveLog(scale::EARLY, m) / DB : 0.) * std::sqrt(up) * (1 + .1 * shaken * r()) / vo.decay, l, rr, dm); q.of.push_back(&P); const double A = std::abs(l) + std::abs(rr); if (A > bigA) { bigA = A; bigL = std::abs(l) / A; bigR = std::abs(rr) / A; } at++; }
             if (op < q.open.n && f < 3400 && bigA > 0) { q.open.set2(op, fs, f, std::max(m > 80 ? 3. : 1., grand::MODE[P.first].loss * .6), cplx(bigL * 1.4), cplx(0, bigR * 1.4), dm); q.open.in[(size_t)op] = (float)(scale::SYMPATHY * vo.sympathy * curveLog(scale::EARLY, m) / DB / fs); op++; } }
+        for (int p = 0; p < 64; p++) q.mine[p] = (float)(1.1 * shaken * r());
         // the build-up moves with the note as a whole: partials, companions and board only fit each other together
-        q.at.size(g->count, fs); q.shaken.assign((size_t)g->count, 0.f);
+        { for (int p = 1; p < 64; p++) { bool c = false; for (int a = 0; a < g->count && !c; a++) c = grand::SHORT[g->shorts + a].n == p; if (!c) { bool is = false; for (int x = 0; x < g->parts; x++) is |= grand::PART[g->part + x].n == p; if (is) break; } q.near = p + 1; } } q.at.size(g->count, fs); q.shaken.assign((size_t)g->count, 0.f);
         for (int a = 0; a < g->count; a++) { const auto &S = grand::SHORT[g->shorts + a]; const double f = S.n ? S.f * base : S.f * up; q.at.set(a, f, S.loss * up); q.shaken[(size_t)a] = f < fs * .45 ? 1.f : 0.f; }
         q.trim = (float)std::pow(10, scale::TRIM[i] / 20); }
     // which of the five measured strokes, as a broken number 0 .. 4
-    static float layer(float v) { static constexpr Pt L[] = { { .283, 0 }, { .378, 1 }, { .535, 2 }, { .709, 3 }, { .882, 4 }, { 1, 4.35 } }; return (float)curve(L, v); }
+    static float layer(float v) { static constexpr Pt L[] = { { .02, 0 }, { .13, .25 }, { .315, 1 }, { .476, 2 }, { .709, 3 }, { .965, 4 }, { 1, 4.1 } }; return (float)curve(L, v); }
     static float between(const float *g, float x) { const int a = std::clamp((int)std::floor(x), 0, 3); return g[a] + (g[a + 1] - g[a]) * (x - a); }
-    void noteOn(int m, float v) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float c = std::clamp(3 + (layer(v) - 3) * vo.dynamic + vo.hardness * 1.6f - vo.soft * 1.1f, 0.f, 4.35f);
+    const Voicing &voicing() const { return vo; } bool held(int m) const { return m >= LO && m <= HI && k[m - LO].held; }
+    // under the pedal: bass notes nobody holds any more, near the new one, fade as if the felt brushed them
+    void tidy(int m, float how) { for (int i = 0; i < NK && LO + i < 56; i++) if (LO + i != m && k[i].on && !k[i].held) k[i].oldTo = .10f * how; }
+    // cut: how far the ground tones of this note step back
+    void noteOn(int m, float v, float cut = 0) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float c = std::clamp(3 + (layer(v) - 3) * vo.dynamic + vo.hardness * 1.6f - vo.soft * 1.1f, 0.f, 4.15f);
         // the level of the stroke; its colour may come from a softer or harder one
         const float want = 40 * std::log10((.25f + .75f * v) / .782f) * vo.dynamic - vo.soft * 3, gain = std::pow(10.f, (want - (between(q.g->loud, c) - q.g->loud[3])) / 20) * q.trim;
-        for (int a = 0; a < q.m.n; a++) { const auto &P = *q.of[(size_t)a]; const float gg[5] = { P.g[0], P.g[1], P.g[2], 1, P.g[3] }; q.m.in[(size_t)a] = std::max(0.f, between(gg, c)) * gain; }
+        // no two strokes are alike: every partial a hair softer or louder. Partial and companions together, so the start stays silent
+        float lf[64]; for (int p = 0; p < 64; p++) { const double f = freq0[m - LO] * p; float db = q.mine[p] + .35f * vo.age * (float)noise(); if (cut > 0 && f < 330) db -= cut * 11 * (float)std::min(1., (330 - f) / 200); lf[p] = std::pow(10.f, db / 20); }
+        auto live = [&](int n) { return n < std::min(64, q.near) ? lf[n] : 1.f; };
+        for (int a = 0; a < q.m.n; a++) { const auto &P = *q.of[(size_t)a]; const float gg[5] = { P.g[0], P.g[1], P.g[2], 1, P.g[3] }; q.m.in[(size_t)a] = std::max(0.f, between(gg, c)) * gain * live(P.n); }
+        q.old = q.oldTo = 0;
         if (!q.held) { q.damp = 0; } /* the damper is up before the hammer arrives */
         q.m.strike(); const int b = std::clamp((int)c, 0, 3); const float x = c - b, s = q.g->scale * gain, mid = .5f * (1 - vo.width);
-        for (int a = 0; a < q.g->count; a++) { const float h = q.shaken[(size_t)a] * s; if (h == 0) continue; const short *A = grand::AMP[q.g->shorts + a]; float w[4]; for (int z = 0; z < 4; z++) w[z] = (A[b * 4 + z] + x * (A[b * 4 + 4 + z] - A[b * 4 + z])) * h; q.at.add(a, w[0] * (1 - mid) + w[2] * mid, w[1] * (1 - mid) + w[3] * mid, w[2] * (1 - mid) + w[0] * mid, w[3] * (1 - mid) + w[1] * mid); }
+        for (int a = 0; a < q.g->count; a++) { const auto &S = grand::SHORT[q.g->shorts + a]; const float h = q.shaken[(size_t)a] * s * (S.n ? live(S.n) : 1); if (h == 0) continue; const short *A = grand::AMP[q.g->shorts + a]; float w[4]; for (int z = 0; z < 4; z++) w[z] = (A[b * 4 + z] + x * (A[b * 4 + 4 + z] - A[b * 4 + z])) * h; q.at.add(a, w[0] * (1 - mid) + w[2] * mid, w[1] * (1 - mid) + w[3] * mid, w[2] * (1 - mid) + w[0] * mid, w[3] * (1 - mid) + w[1] * mid); }
         q.at.start(); q.held = q.on = true; calm = 0; }
     void noteOff(int m) { if (m < LO || m > HI) return; k[m - LO].held = false; }
     // way of the pedal 0..1; the felts let go between a quarter and three quarters of it
@@ -60,8 +67,8 @@ public:
     void render(float *L, float *R, int n) { while (n > 0) { const int N = std::min(n, BLK); part(L, R, N); L += N; R += N; n -= N; } }
 private:
     void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f);
-        for (int i = 0; i < NK; i++) { Key &q = k[i]; q.damp += (target(i) - q.damp) * gl; if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; busy = true; float l[BLK]{}, r[BLK]{};
-            q.m.run2(nullptr, l, r, N, q.damp, dt); if (q.at.on()) q.at.run(l, r, N); for (int j = 0; j < N; j++) { all[j] += own[i][j] = .5f * (l[j] + r[j]); L[j] += l[j]; R[j] += r[j]; }
+        for (int i = 0; i < NK; i++) { Key &q = k[i]; q.damp += (target(i) - q.damp) * gl; if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; q.old += (q.oldTo - q.old) * gl * .15f; busy = true; float l[BLK]{}, r[BLK]{};
+            q.m.run2(nullptr, l, r, N, std::max(q.damp, q.old), dt); if (q.at.on()) q.at.run(l, r, N); for (int j = 0; j < N; j++) { all[j] += own[i][j] = .5f * (l[j] + r[j]); L[j] += l[j]; R[j] += r[j]; }
             if (++q.polls % 16 == 0) { const float en = q.m.energy(); lv[i] = std::sqrt(en); if (en < 1e-13f && !q.at.on()) { q.on = false; lv[i] = 0; q.m.clear(); } } }
         if (vo.sympathy > 0) for (int i = 0; i < NK; i++) { Key &q = k[i]; const float t = target(i); q.openDamp += (t - q.openDamp) * gl; if (t > .97f && !q.openOn) continue; float d[BLK]; const float g = 1 - q.openDamp; for (int j = 0; j < N; j++) d[j] = (all[j] - (q.on ? own[i][j] : 0)) * g; q.openOn = true; q.open.run2(d, L, R, N, q.openDamp, dt); if ((++q.looks & 31) == 0) { const float en = q.open.energy(); if (en < 1e-13f) { if (t > .97f) { q.open.clear(); q.openOn = false; } } else busy = true; } else if (calm == 0 && q.openOn && !busy) busy = q.open.energy() > 1e-13f; }
         calm = busy ? 0 : calm + N; }

@@ -1,20 +1,23 @@
 # HANDOFF – FLÜGELSCHLAG
 
-**Stand 23.12.2026:** Dritte Engine (V3). Jede Taste besteht aus gemessenen Resonanzen eines Konzertflügels (`src/Grand.h`), jetzt samt Einschwingvorgang; gespielt wird berechnet. Branch `test/first-sound`, noch kein Plugin, keine GUI, noch kein PR (der Build braucht CMakeLists.txt).
-**Nächster Schritt:** Urteil zu den V3-Beispielen. Danach Plugin-Hülle wie NACHTEULE, dann GUI.
+**Stand 23.12.2026:** Vierte Engine (V4) mit SAG, CLEAN UP und Bühne. Jede Taste besteht aus gemessenen Resonanzen eines Konzertflügels (`src/Grand.h`), gespielt wird berechnet. Branch `test/first-sound`, noch kein Plugin, keine GUI, noch kein PR (der Build braucht CMakeLists.txt).
+**Nächster Schritt:** Urteil zu den V4-Beispielen. Danach Plugin-Hülle wie NACHTEULE um `src/Player.h`, dann GUI.
 
-**Entschieden:** Keine Samples im Plugin. Erst Klang, dann GUI. Klangziel ist das Yamaha-Klavier des Auftraggebers (Aufnahmen nur zum Vergleichen, nicht im Repo).
-**Rückmeldungen:** V1 (reine Physik) „20 % Klavier“, Mechanik zu laut, Filz falsch. V2 „auf dem richtigen Weg“, aber gummiartig, Anschlag wie Spielzeug, Knacken.
+**Entschieden:** Keine Samples im Plugin. Erst Klang, dann GUI. Klangziel ist das Yamaha-Klavier des Auftraggebers (Aufnahmen nur zum Vergleichen, nicht im Repo). SAG und CLEAN UP gehören dazu, ab Werk an (SAG HEAVY wie NACHTEULE).
+**Rückmeldungen:** V1 „20 % Klavier“. V2 gummiartig, Knacken. V3 „wir kommen der Sache näher“.
 
 **Technik**
-- 30 gemessene Tasten (kleine Terzen), dazwischen verschoben. Je Teilton bis zu 3 lange Schwingungen plus 3 kurze Begleiter, dazu ein Raster kurzer Holzresonanzen (rund 260 kurze je Taste, 5 Anschlagstärken). Alles zusammen beginnt genau bei null.
+- `src/Piano.h` die Tasten, `src/Player.h` alles zwischen Taste und Ausgang (SAG, CLEAN UP, Bühne, Hall, Schutz). Das Plugin soll nur `Player` benutzen.
+- 30 gemessene Tasten, 5 Anschlagstärken (Aufnahmestufen 1, 4, 8, 12, 16). Je Taste rund 185 lange Schwingungen (Teiltöne und das, was dazwischen klingt) und 260 kurze für den Anschlag.
+- SAG: leise Tasten kommen bis zu 27 ms später, harte Akkorde geben nach und blühen auf (`core/Touch.h`). CLEAN UP: tiefe Töne über einem noch tieferen geben ihren Grundton ab; ein neuer Bass unter dem Pedal räumt den alten sanft weg.
+- Jeder Teilton startet samt seinen Begleitern bei null, deshalb darf sein Pegel je Anschlag und je Taste leicht schwanken.
 - Quelle: Salamander Grand Piano, Alexander Holm, CC BY 3.0 (steht im README, muss auch ins Manual).
-- Abgleich mit den Aufnahmen: Mitte der Tastatur bis auf 1 dB, auch in den ersten 12 ms. Schwächer: tiefer Bass über 2,5 kHz (-4 dB, laut mehr), höchste Oktave über 6 kHz, Rumpeln unter 150 Hz nach 0,3 s.
+- Abgleich bei mittelstarkem Anschlag: 30 Hz bis 6 kHz überwiegend unter 1 dB. Schwächer: ganz harter Bass über 6 kHz, tiefes Holzrumpeln nach 1 s.
 
 **Gelernt**
-- Gummi/Spielzeug = der Ton war sofort voll da. Ein echter Flügel braucht 10 bis 40 ms, darüber liegt der Hammerbiss. Immer die ersten 12 ms einzeln prüfen.
-- Knacken = Summe der Schwingungen startet nicht bei null. Spitzen über 9 kHz an den Notenanfängen zählen und mit den Aufnahmen vergleichen.
-- Einzelpegel der Teiltöne nie nachträglich verstellen (auch nicht zufällig), sonst hebt sich der Start nicht mehr auf. Klangregler gehören hinter die Engine.
+- Gummi/Spielzeug = der Ton war sofort voll da. Immer die ersten 12 ms einzeln prüfen.
+- Knacken = die Summe startet nicht bei null. Messung und Engine müssen dieselben Pegel benutzen (`G` in tools/attack.py). Spitzen über 9 kHz an Notenanfängen zählen.
+- Nah beieinander liegende Schwingungen gemeinsam ausgleichen, sonst zählt derselbe Klang doppelt.
 - Einzeltöne UND echte Einspielungen prüfen (Pianisten-MIDIs unter NC-Lizenz nicht ins Repo).
 
-**Offen:** Filz und linkes Pedal (`soft` ist Platzhalter), Ausgangspegel, Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
+**Offen:** Filz und linkes Pedal (`soft` ist Platzhalter), Loslassgeräusch der Dämpfer, Ausgangspegel im Plugin (Fortissimo-Akkorde liegen roh bei fast 2), evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
