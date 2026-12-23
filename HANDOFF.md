@@ -1,7 +1,7 @@
 # HANDOFF – FLÜGELSCHLAG
 
-**Stand 23.12.2026:** Klang und GUI abgenommen, 1.0 geht raus. Homepage-Karte, Manual und Bild stehen im Homepage-Repo (Texte in `tools/manuals/content.py`, daraus kommt `src/ManualText.h`).
-**Nächster Schritt:** Rückmeldungen der User abwarten, dann die offenen Punkte unten.
+**Stand 23.12.2026:** 1.0 ist draußen. PR „A released key rings on“ (Branch `damper`, Labels `test` und `hold`): Loslassen klingt nach, Korpus (`core/Case.h`, Pegel `BOX`), wandernde Teiltöne (`SWAY`), Metallschimmer (`SHINE`), Stimmung enger.
+**Nächster Schritt:** Rückmeldung zur Testversion. Dann `test`/`hold` weg, und im Homepage-Repo `tools/manuals/content.py` STRINGS und STAGE wie in `src/ManualText.h` ändern.
 
 **Entschieden:** Keine Samples im Plugin. Erst Klang, dann GUI. Klangziel ist das Yamaha-Klavier des Auftraggebers (Aufnahmen nur zum Vergleichen, nicht im Repo). SAG und CLEAN UP gehören dazu, ab Werk an (SAG HEAVY wie NACHTEULE).
 **Rückmeldungen:** V1 „20 % Klavier“. V2 gummiartig, Knacken. V3 „wir kommen der Sache näher“.
@@ -28,5 +28,6 @@
 - STRINGS: nur echte Teiltöne dürfen offene Saiten sein (Holzrumpeln unter dem Grundton brummte sonst im Cluster mit), gespielte Tasten antworten nicht doppelt, die mitschwingenden Saiten bleiben hinter dem Ton (`HALO` in `src/Piano.h`). Cluster immer mitprüfen.
 - Ausgang (`OUT` in `src/Player.h`) so leise, dass der Begrenzer beim Spielen nie arbeitet: zehn Finger mit voller Kraft und Pedal rund -4,5 dBFS. VOLUME wirkt hinter SAG.
 - Loslassen: `DAMPER` in `src/Scale.h` und `land` in `src/Piano.h` sind an den Yamaha-Aufnahmen abgeglichen (mittleres C: -8 dB nach 0,1 s, rund -20 nach 0,2 s, -30 nach 0,4 s). Schneller klingt abgehackt. Wer DAMPER ändert, muss `oldTo` (CLEAN UP) mitziehen.
+- Wandern: ein Teil jedes Teiltons läuft minimal schneller und zieht zur anderen Seite; beide starten zusammen exakt wie gemessen, sonst knackt der Anfang. Schimmer und Korpus werden vom Ton angestoßen, nie vom Hammer.
 
 **Offen:** Filz und linkes Pedal (CC 67 macht den Ton nur weicher, eigener Klang fehlt), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
