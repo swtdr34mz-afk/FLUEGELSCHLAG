@@ -9,7 +9,15 @@ struct Take { std::unique_ptr<fl::Piano> P = std::make_unique<fl::Piano>(); Buf 
 static double part(const Buf &y, size_t a, size_t n, double f) { cplx s = 0; const cplx z = std::polar(1., -2 * PI * f / sr); cplx t = 1; for (size_t i = 0; i < n; i++) { s += (.5 - .5 * std::cos(2 * PI * (double)i / (double)n)) * (double)y[a + i] * t; t *= z; } return std::abs(s) * 4 / (double)n; }
 static double rms(const Buf &y, double a, double b) { double e = 0; const size_t p = (size_t)(a * sr), q = std::min(y.size(), (size_t)(b * sr)); for (size_t i = p; i < q; i++) e += y[i] * y[i]; return 10 * std::log10(e / (double)(q - p) + 1e-20); }
 static double at(int m, int n, const fl::Piano &P) { const fl::grand::Key *g = fl::grand::KEY; for (const auto &x : fl::grand::KEY) if (std::abs(x.midi - m) < std::abs(g->midi - m)) g = &x; for (int i = 0; i < g->parts; i++) if (fl::grand::PART[g->part + i].n == n) return P.freq(m) * fl::grand::PART[g->part + i].ratio; return 1e6; }
+#if defined(__SSE2__)
+#include <xmmintrin.h>
+#include <pmmintrin.h>
+#endif
 int main() {
+#if defined(__SSE2__)
+    _mm_setcsr(_mm_getcsr() | 0x8040); // tiny numbers are zero, as in the plugin (juce::ScopedNoDenormals)
+#endif
+   
     { double worst = 0; for (int m = 33; m < 100; m += 7) { Take t; t.P->noteOn(m, .5f); t.run(1.5); const double f = t.P->freq(m); double sum = 0, at = 0; for (double c = -25; c <= 25; c += .5) { const double p = std::pow(part(t.l, 4800, 57600, f * std::pow(2, c / 1200)), 2); sum += p; at += p * c; } worst = std::max(worst, std::fabs(at / sum)); } ok(worst <= 6, "every note where the tuner put it, cent", worst); }
     { double least = 99, most = 0; for (int m = 21; m <= 103; m += 6) { double o = 0; for (int v = 1; v <= 10; v++) { Take t; t.P->noteOn(m, v * .1f); t.run(.5); const double e = rms(t.l, 0, .5); if (v > 1) { least = std::min(least, e - o); most = std::max(most, e - o); } o = e; } } ok(least > .1, "a stronger touch is always louder, least step dB", least); ok(most < 7, "and never jumps, largest step dB", most); }
     { double a = 0, b = 0; for (int m : { 36, 48, 60, 72 }) { double c[2]; for (int s = 0; s < 2; s++) { Take t; t.P->noteOn(m, s ? .95f : .2f); t.run(.4); double lo = 0, hi = 0; for (int n = 1; n < 40; n++) { const double f = at(m, n, *t.P); if (f > 9000) break; const double p = part(t.l, 1000, 16000, f); (f < 1200 ? lo : hi) += p * p; } c[s] = 10 * std::log10(hi / lo); } a += (c[1] - c[0]) / 4; } ok(a > 6, "hard strokes are brighter, dB above 1.2 kHz", a); (void)b; }

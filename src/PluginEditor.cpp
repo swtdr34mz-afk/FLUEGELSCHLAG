@@ -302,7 +302,7 @@ FluegelschlagEditor::FluegelschlagEditor(FluegelschlagProcessor &p) : AudioProce
     values = std::make_unique<swtd::ValueEntry>(this, *tips);
     welcome::firstRun("FLUEGELSCHLAG", false);
     if (welcome::pending("FLUEGELSCHLAG")) {
-        welcome::Card::Info i; i.plugin = "FLUEGELSCHLAG"; i.title = juce::CharPointer_UTF8("Fl\xc3\xbcgelschlag"); i.signature = { "MOONLIGHT", "BLACK VELVET", "NEON RAIN" }; i.glow = Colour(0xffffa53c);
+        welcome::Card::Info i; i.plugin = "FLUEGELSCHLAG"; i.title = juce::CharPointer_UTF8("FL\xc3\x9cGELSCHLAG"); i.signature = { "MOONLIGHT", "BLACK VELVET", "NEON RAIN" }; i.glow = Colour(0xffffa53c);
         card = std::make_unique<welcome::Card>(i); card->onClose = [me = juce::Component::SafePointer<FluegelschlagEditor>(this)] { if (me != nullptr) me->card.reset(); }; addAndMakeVisible(*card); card->setBounds(getLocalBounds());
     }
 }

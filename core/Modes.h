@@ -28,11 +28,21 @@ struct StereoModes : Modes {
     void size(int count) { Modes::size(count); xr.assign(re.size(), 0.f); xi = xr; }
     void set2(int i, double fs, double f, double loss, cplx left, cplx right, double damper = 0) { set(i, fs, f, loss, left, 0, damper); xr[(size_t)i] = (float)right.real(); xi[(size_t)i] = (float)-right.imag(); }
     void strike() { for (size_t a = 0; a < re.size(); a++) re[a] += in[a]; } // all at once, as hard as in[] says
+    // the sums stay four wide until the end of the block (N <= 64), two vectors go together: half the work of adding across
     void run2(const float *drive, float *L, float *R, int N, float damp, float dt) {
-        for (int v = 0; v < nv; v++) { const size_t o = (size_t)v * 4;
-            F4 a = F4::load(&re[o]), b = F4::load(&im[o]); const F4 q = damp > 0 ? F4(1.f) / (F4(1.f) + F4::load(&dmp[o]) * F4(damp * dt)) : F4(1.f), C = F4::load(&c[o]) * q, S = F4::load(&s[o]) * q, lr = F4::load(&wr[o]), li = F4::load(&wi[o]), rr = F4::load(&xr[o]), ri = F4::load(&xi[o]), D = F4::load(&in[o]);
-            for (int j = 0; j < N; j++) { if (drive) a = a + D * F4(drive[j]); L[j] += sum(a * lr + b * li); R[j] += sum(a * rr + b * ri); const F4 t = a * C - b * S; b = a * S + b * C; a = t; }
-            a.store(&re[o]); b.store(&im[o]); } }
+        F4 x[64], y[64]; for (int j = 0; j < N; j++) x[j] = y[j] = F4(0.f); const F4 dd(damp * dt), one(1.f);
+        auto turn = [&](size_t o, F4 &C, F4 &S) { C = F4::load(&c[o]); S = F4::load(&s[o]); if (damp > 0) { const F4 q = one / (one + F4::load(&dmp[o]) * dd); C = C * q; S = S * q; } };
+        int v = 0;
+        for (; v + 1 < nv; v += 2) { const size_t o = (size_t)v * 4, p = o + 4; F4 a = F4::load(&re[o]), b = F4::load(&im[o]), e = F4::load(&re[p]), f = F4::load(&im[p]), C, S, E, T; turn(o, C, S); turn(p, E, T);
+            const F4 l0 = F4::load(&wr[o]), l1 = F4::load(&wi[o]), r0 = F4::load(&xr[o]), r1 = F4::load(&xi[o]), l2 = F4::load(&wr[p]), l3 = F4::load(&wi[p]), r2 = F4::load(&xr[p]), r3 = F4::load(&xi[p]), D = F4::load(&in[o]), G = F4::load(&in[p]);
+            for (int j = 0; j < N; j++) { if (drive) { const F4 d(drive[j]); a = a + D * d; e = e + G * d; }
+                x[j] = x[j] + (a * l0 + b * l1) + (e * l2 + f * l3); y[j] = y[j] + (a * r0 + b * r1) + (e * r2 + f * r3);
+                const F4 t = a * C - b * S; b = a * S + b * C; a = t; const F4 u = e * E - f * T; f = e * T + f * E; e = u; }
+            a.store(&re[o]); b.store(&im[o]); e.store(&re[p]); f.store(&im[p]); }
+        for (; v < nv; v++) { const size_t o = (size_t)v * 4; F4 a = F4::load(&re[o]), b = F4::load(&im[o]), C, S; turn(o, C, S); const F4 l0 = F4::load(&wr[o]), l1 = F4::load(&wi[o]), r0 = F4::load(&xr[o]), r1 = F4::load(&xi[o]), D = F4::load(&in[o]);
+            for (int j = 0; j < N; j++) { if (drive) a = a + D * F4(drive[j]); x[j] = x[j] + (a * l0 + b * l1); y[j] = y[j] + (a * r0 + b * r1); const F4 t = a * C - b * S; b = a * S + b * C; a = t; }
+            a.store(&re[o]); b.store(&im[o]); }
+        for (int j = 0; j < N; j++) { L[j] += sum(x[j]); R[j] += sum(y[j]); } }
 };
 // what happens in the first moment: many short modes, started with any level and phase on each side, sorted by loss (longest first)
 struct Onset {
@@ -43,9 +53,11 @@ struct Onset {
     void start() { t = 0; live = nv; }
     void stop() { live = 0; for (auto *v : { &lr, &li, &rr, &ri }) std::fill(v->begin(), v->end(), 0.f); }
     bool on() const { return live > 0; }
-    void run(float *L, float *R, int N) { for (int v = 0; v < live; v++) { const size_t o = (size_t)v * 4; F4 a = F4::load(&lr[o]), b = F4::load(&li[o]), x = F4::load(&rr[o]), y = F4::load(&ri[o]); const F4 C = F4::load(&c[o]), S = F4::load(&s[o]);
-            for (int j = 0; j < N; j++) { L[j] += sum(a); R[j] += sum(x); F4 q = a * C - b * S; b = a * S + b * C; a = q; q = x * C - y * S; y = x * S + y * C; x = q; }
+    void run(float *L, float *R, int N) { F4 l4[64], r4[64]; for (int j = 0; j < N; j++) l4[j] = r4[j] = F4(0.f);
+        for (int v = 0; v < live; v++) { const size_t o = (size_t)v * 4; F4 a = F4::load(&lr[o]), b = F4::load(&li[o]), x = F4::load(&rr[o]), y = F4::load(&ri[o]); const F4 C = F4::load(&c[o]), S = F4::load(&s[o]);
+            for (int j = 0; j < N; j++) { l4[j] = l4[j] + a; r4[j] = r4[j] + x; F4 q = a * C - b * S; b = a * S + b * C; a = q; q = x * C - y * S; y = x * S + y * C; x = q; }
             a.store(&lr[o]); b.store(&li[o]); x.store(&rr[o]); y.store(&ri[o]); }
+        for (int j = 0; j < N; j++) { L[j] += sum(l4[j]); R[j] += sum(r4[j]); }
         t += N * dt; while (live > 0 && loss[(size_t)live * 4 - 4] * t > 16) { live--; for (size_t a = 0; a < 4; a++) lr[(size_t)live * 4 + a] = li[(size_t)live * 4 + a] = rr[(size_t)live * 4 + a] = ri[(size_t)live * 4 + a] = 0; } }
 };
 }
