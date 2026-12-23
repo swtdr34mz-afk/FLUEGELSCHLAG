@@ -25,4 +25,6 @@
 - Nah beieinander liegende Schwingungen gemeinsam ausgleichen, sonst zählt derselbe Klang doppelt.
 - Einzeltöne UND echte Einspielungen prüfen (Pianisten-MIDIs unter NC-Lizenz nicht ins Repo).
 
+- STRINGS: nur echte Teiltöne dürfen offene Saiten sein (Holzrumpeln unter dem Grundton brummte sonst im Cluster mit), gespielte Tasten antworten nicht doppelt, die mitschwingenden Saiten bleiben hinter dem Ton (`HALO` in `src/Piano.h`). Cluster immer mitprüfen.
+
 **Offen:** Filz und linkes Pedal (`soft` ist Platzhalter), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.

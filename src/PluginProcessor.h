@@ -16,7 +16,7 @@ inline bool ofTheSound(int p) { return p != VOL && p != SAG; }
 struct Def { const char *id, *name; float lo, hi, def, mid; const char *unit; };       /* mid: the value at the knob's middle */
 inline const Def DEF[NPARAM] = {
     { "vol", "VOLUME", -30, 12, 0, -6, "dB" }, { "width", "WIDTH", 0, 1.5f, 1, 0.75f, "" },
-    { "felt", "FELT", -1, 1, 0, 0, "" }, { "touch", "TOUCH", 0.4f, 1.5f, 1, 0.95f, "" }, { "sustain", "SUSTAIN", 0.4f, 2.5f, 1, 1, "x" }, { "strings", "STRINGS", 0, 3, 1, 1, "" },
+    { "felt", "FELT", -1, 1, 0, 0, "" }, { "touch", "TOUCH", 0.4f, 1.5f, 1, 0.95f, "" }, { "sustain", "SUSTAIN", 0.4f, 2.5f, 1, 1, "x" }, { "strings", "STRINGS", 0, 6, 1, 1, "x" },
     { "bass", "BASS", -9, 9, 0, 0, "dB" }, { "air", "AIR", -9, 9, 0, 0, "dB" },
     { "stage", "STAGE", 0, 1, 0.5f, 0.5f, "" }, { "hall", "HALL", 0, 1, 0.16f, 0.3f, "" }, { "time", "TIME", 0.6f, 9, 2.1f, 2.4f, "sec" }, { "colour", "COLOUR", 0, 1, 0.38f, 0.5f, "" },
     { "cleanup", "CLEAN UP", 0, 1, 1, 0.5f, "" }, { "sag", "SAG", 0, 3, 3, 1.5f, "" } };
