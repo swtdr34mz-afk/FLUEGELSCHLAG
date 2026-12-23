@@ -70,7 +70,7 @@ static const swtd::ManLine kManual[] = {
     { 'R', "Keys", "88, A0 to C8" },
     { 'R', "Voices", "As many as there are keys" },
     { 'R', "Method", "Every string is a bundle of damped resonances, plus the short ones of the stroke. All of it calculated. No samples" },
-    { 'R', "Order", "Strings and hammers, WIDTH, BASS, AIR, SAG, STAGE, HALL, VOLUME, a guard at -3 dB" },
+    { 'R', "Order", "Strings and hammers, WIDTH, BASS, AIR, SAG, the case and STAGE, HALL, VOLUME, a guard at -3 dB" },
     { 'R', "CPU", "Next to nothing when nothing sounds" },
     { 'S', "Where the numbers come from", "" },
     { 'R', "Measured on", "Recordings of the Salamander Grand Piano by Alexander Holm (CC BY 3.0). Pitch, loss, level and phase of every partial, as numbers" },
