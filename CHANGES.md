@@ -1,6 +1,11 @@
 # Changes
 
 ## Unreleased
+- A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.
+- The grand has a body: the sound runs to and fro in the case, high notes leave their reflections behind. STAGE sets how much.
+- Low notes move: every partial wanders slowly between left and right.
+- A metal shimmer lingers behind the tone, from the ends of the strings no hammer strikes. STRINGS sets how much, now without the pedal too.
+- Tuned closer: less difference from key to key, the top a little higher, so that ringing notes melt together.
 
 ## 1.0
 - First version: a concert grand, calculated while you play. Every string partial by partial, set by measurements of a real grand. No samples.
