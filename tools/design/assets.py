@@ -31,6 +31,7 @@ for f in range(10):
     a=Image.fromarray(a.clip(0,255).astype('uint8')).crop((0,5*K,WW*K,(5+HH)*K)); a=Image.fromarray((np.asarray(a)*sh[...,None]).astype('uint8'))
     a=Image.composite(a,frame,m); jpg(a,f'mech{f}',88)
     if f==0: panel.paste(a,box[:2])
+ImageDraw.Draw(panel).rectangle((2985,4,2999,16),fill=(1,1,1))     # one stray glint on the case's corner
 jpg(panel,'panel',91)
 # sprites: colour and one alpha; the shadow runs out before the picture's edge
 def sprite(im):

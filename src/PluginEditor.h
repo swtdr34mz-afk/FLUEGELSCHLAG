@@ -71,7 +71,7 @@ public:
     Action action;
     swtd::KofiButton kofi;
     Help help { "fluegelschlag" };
-    juce::Image back, tag; std::vector<juce::Image> knob; double px = 0; int knobSize = 0;
+    juce::Image back, tag, tagSmall; std::vector<juce::Image> knob; double px = 0; int knobSize = 0;
     juce::Typeface::Ptr face; float light() const { return juce::jmax(0.0f, lampLight); }
 private:
     void timerCallback() override;

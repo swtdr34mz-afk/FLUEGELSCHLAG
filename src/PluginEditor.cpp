@@ -54,7 +54,7 @@ void Control::paint(juce::Graphics &g)
     if (lamp) {
         const bool left = param == SAG; drawn = n; const juce::Point<float> c(EYE[left ? 0 : 1] - (float)getX(), EYEY - (float)getY());
         if (n > 0.1f) glowing(g, c, left ? panel.light() : 0.85f); else { g.setColour(juce::Colours::black.withAlpha(0.45f)); g.fillEllipse(c.x - 10, c.y - 10, 20, 20); }
-        const juce::Rectangle<float> t(left ? c.x + 20 : c.x - 110, c.y - 11, 90.0f, 22); g.setColour(Colour(0xffdcc394).withAlpha(n > 0.1f ? 1.0f : 0.55f)); g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(18).withExtraKerningFactor(0.08f)); g.drawText(left ? "SAG" : "CLEAN UP", t, left ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
+        const juce::Rectangle<float> t(left ? c.x + 20 : c.x - 110, c.y - 11, 90.0f, 22); g.setColour(Colour(0xffdcc394).withAlpha(n > 0.1f ? 1.0f : 0.55f)); g.setFont(juce::Font(juce::FontOptions(panel.face)).withHeight(16).withExtraKerningFactor(0.05f)); g.drawText(left ? "SAG" : "CLEAN UP", t, left ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
     }
     else if (!panel.knob.empty()) {
         if (!made.isValid() || std::abs(n - drawn) > 1e-5f || madeFor != panel.knobSize) {      /* between two pictures of the turn: both, by their share */
@@ -155,11 +155,11 @@ void Action::draw(int from, int to)
         const float pl = juce::jlimit(0.0f, 87.0f, std::round(u)) / 87.0f; c.top = (int)((218.0f - 0.7314f * 100.0f * (-0.46f + 2.72f * std::pow(1 - pl, 1.55f))) * unit);
     }
     juce::Image::BitmapData o(out, xa, 0, xb - xa, h, juce::Image::BitmapData::writeOnly);
-    const int low = (int)(342 * unit);
+    const int low = (int)(342 * unit), soft = juce::jmax(1, (int)(64 * unit)), edge = juce::jmax(1, (int)(8 * unit));
     for (int y = 0; y < h; y++) {
         const size_t at = (size_t)y * (size_t)w * 3; uint8_t *d = o.getLinePointer(y);
         for (const Col &c : col) { int r = 2048, g = 2048, b = 2048; for (int j = 0; j < c.n; j++) { const uint8_t *q = c.s[j] + at; r += q[0] * c.f[j]; g += q[1] * c.f[j]; b += q[2] * c.f[j]; }
-            r >>= 12; g >>= 12; b >>= 12; if (c.r > 0 && y > c.top && y < low) { r += r * c.r >> 8; g += g * c.g >> 8; b += b * c.b >> 8; }
+            r >>= 12; g >>= 12; b >>= 12; if (c.r > 0 && y > c.top && y < low) { const int in = juce::jmin(256, (y - c.top) * 256 / soft, (low - y) * 256 / edge); r += r * (c.r * in >> 8) >> 8; g += g * (c.g * in >> 8) >> 8; b += b * (c.b * in >> 8) >> 8; }      /* the light comes and goes without an edge */
             d[juce::PixelRGB::indexR] = (uint8_t)juce::jmin(255, r); d[juce::PixelRGB::indexG] = (uint8_t)juce::jmin(255, g); d[juce::PixelRGB::indexB] = (uint8_t)juce::jmin(255, b); d += o.pixelStride; }
     }
 }
@@ -178,10 +178,10 @@ Panel::Panel(FluegelschlagProcessor &p) : proc(p), action(*this)
     for (int i = 0; i < 12; i++) { auto *c = controls.add(new Control(*this, i)); c->setBounds(bx(i) + 5 - KNOB / 2, YK + 5 - KNOB / 2, KNOB, KNOB); addAndMakeVisible(c); }
     { auto *c = controls.add(new Control(*this, SAG)); c->setBounds(496, 524, 90, 52); addAndMakeVisible(c); }
     { auto *c = controls.add(new Control(*this, CLEANUP)); c->setBounds(876, 524, 128, 52); addAndMakeVisible(c); }
-    help.withManual(kManual, "FLUEGELSCHLAG"); help.setBounds(352, 536, 28, 28); addAndMakeVisible(help);
-    kofi.setBounds(386, 536, 28, 28); addAndMakeVisible(kofi);
+    help.withManual(kManual, "FLUEGELSCHLAG"); help.setBounds(330, 536, 28, 28); addAndMakeVisible(help);
+    kofi.setBounds(374, 536, 28, 28); addAndMakeVisible(kofi);
     tag = pics::load("swtdr34mztag_png");
-    entry.setBounds(NAME.reduced(2, 3)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.4f));
+    entry.setBounds(NAME.reduced(2, 3)); entry.setFont(juce::Font(juce::FontOptions(face)).withHeight(21)); entry.setJustification(juce::Justification::centred); entry.setInputRestrictions(24); entry.setSelectAllWhenFocused(true); entry.setTextToShowWhenEmpty("NAME", AMBER.withAlpha(0.75f));
     entry.setColour(juce::TextEditor::backgroundColourId, Colour(0xff1c1108)); entry.setColour(juce::TextEditor::outlineColourId, AMBER.withAlpha(0.5f)); entry.setColour(juce::TextEditor::focusedOutlineColourId, AMBER); entry.setColour(juce::TextEditor::textColourId, Colour(0xffffc271)); entry.setColour(juce::TextEditor::highlightColourId, AMBER.withAlpha(0.35f)); entry.setColour(juce::TextEditor::highlightedTextColourId, juce::Colours::white); entry.setColour(juce::CaretComponent::caretColourId, AMBER);
     entry.onReturnKey = [this] { done(true); }; entry.onEscapeKey = [this] { done(false); }; addChildComponent(entry);
     startTimerHz(60);
@@ -203,13 +203,14 @@ void Panel::fit(double s)
         for (int y = 0; y < q; y++) for (int x = 0; x < q; x++) { const uint8_t *c = &sheet.p[(size_t)(((oy + y) * sheet.w + ox + x) * 3)]; uint8_t *o = &t[(size_t)((y * q + x) * 4)]; const int a = mask.p[(size_t)((y * q + x) * 3)]; for (int k = 0; k < 3; k++) o[k] = (uint8_t)(c[k] * a / 255); o[3] = (uint8_t)a; }
         make(t, q, knob[(size_t)i]);
     });
+    tagSmall = tag; { const int w = at(236), h = w * tag.getHeight() / juce::jmax(1, tag.getWidth()); while (tagSmall.getWidth() > 2 * w) tagSmall = tagSmall.rescaled(juce::jmax(w, tagSmall.getWidth() / 2), juce::jmax(h, tagSmall.getHeight() / 2), juce::Graphics::highResamplingQuality); if (tagSmall.getWidth() > w) tagSmall = tagSmall.rescaled(w, h, juce::Graphics::highResamplingQuality); }
     repaint();
 }
 void Panel::paint(juce::Graphics &g)
 {
     if (back.isValid()) g.drawImage(back, getLocalBounds().toFloat()); else g.fillAll(juce::Colour(0xff0b0a0a));
     { const juce::Rectangle<float> m(67, 534, 350, 32); g.setGradientFill(juce::ColourGradient(Colour(0xff131110), m.getCentreX(), m.getCentreY(), Colour(0xff080707), m.getX(), m.getY(), true)); g.fillRoundedRectangle(m, 4); }
-    if (tag.isValid()) { g.setOpacity(0.86f); g.drawImage(tag, juce::Rectangle<float>(80, 536, 236, 28), juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid); }
+    if (tagSmall.isValid()) { g.setOpacity(0.86f); g.setImageResamplingQuality(juce::Graphics::highResamplingQuality); g.drawImage(tagSmall, juce::Rectangle<float>(80, 536, 236, 28), juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid); }
     /* the display: amber behind glass */
     const auto r = DISPLAY.toFloat(); g.setGradientFill(juce::ColourGradient(Colour(0xff160d05), r.getCentreX(), r.getCentreY(), Colour(0xff080504), r.getX(), r.getY(), true)); g.fillRoundedRectangle(r, 4);
     const juce::String t = shown != nullptr ? juce::String(DEF[shown->param].name).toUpperCase() + "   " + shown->text() : note.isNotEmpty() ? note : soundName();

@@ -28,4 +28,4 @@
 - STRINGS: nur echte Teiltöne dürfen offene Saiten sein (Holzrumpeln unter dem Grundton brummte sonst im Cluster mit), gespielte Tasten antworten nicht doppelt, die mitschwingenden Saiten bleiben hinter dem Ton (`HALO` in `src/Piano.h`). Cluster immer mitprüfen.
 - Ausgang (`OUT` in `src/Player.h`) so leise, dass der Begrenzer beim Spielen nie arbeitet: zehn Finger mit voller Kraft und Pedal rund -4,5 dBFS. VOLUME wirkt hinter SAG.
 
-**Offen:** Filz und linkes Pedal (`soft` ist Platzhalter), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
+**Offen:** Filz und linkes Pedal (CC 67 macht den Ton nur weicher, eigener Klang fehlt), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
