@@ -56,8 +56,8 @@ def touch(): # the same notes from a breath to full weight, then the registers
     s.ped(t); 
     for i,x in enumerate(range(21,109,3)): s.n(t+i*.13,.2,x,.5+.1*(i%4==0),.003)
     s.ped(t+7.5,0); s.end=t+7.5; return s
-GRAND=dict(room=.17,time=1.7,air=.35); FELT=dict(soft=1,strip=1,knock=2.8,room=.13,time=1.3,air=.25,tone=-2,unison=1.4)
-LIST=[('1 Satie',satie,{**GRAND,'room':.2,'gain':1.5}),('2 Bach',bach,{**GRAND,'gain':1.15}),('3 leise bis volle Wucht',night,{**GRAND,'gain':.36}),('4 Anschlag und Lagen',touch,{**GRAND,'gain':.5}),('5 Filz-Klavier',satie,{**FELT,'gain':1.1})]
+GRAND=dict(room=.15,time=1.7,air=.35)
+LIST=[('Satie',satie,{**GRAND,'gain':.9}),('Bach',bach,{**GRAND,'gain':.8}),('Night',night,{**GRAND,'gain':.3}),('Touch',touch,{**GRAND,'gain':.4})]
 if __name__=='__main__':
     here=os.path.dirname(os.path.abspath(__file__)); o=sys.argv[1]; os.makedirs(o,exist_ok=True)
     for name,f,p in LIST:

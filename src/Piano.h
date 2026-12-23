@@ -1,90 +1,82 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 swtdr34mz (FLUEGELSCHLAG) */
-// The grand: 88 felt hammers, about 230 strings, a bridge and a soundboard. Only what is a piano stands here; what any instrument
-// could need (resonances, contact, strings on a bridge, bodies, room) is in core/.
+// The grand. Every key is a set of resonances: its strings, partial by partial, and the knock of wood and action under them.
+// Their numbers were measured on a concert grand (Grand.h); what is played is calculated here, note by note. No recordings.
 #pragma once
 #include <memory>
-#include "../core/Body.h"
-#include "../core/Contact.h"
+#include "../core/Modes.h"
 #include "../core/Room.h"
-#include "../core/Strings.h"
 namespace fl {
 using namespace core;
 constexpr int LO = 21, HI = 108, NK = HI - LO + 1, BLK = 32, LASTDAMPER = 89;
+#include "Grand.h"
+#include "Scale.h"
 struct Voicing {
-    float hardness = 0;  // the felt: -1 cotton .. +1 lacquered
-    float unison = 1;    // how far the strings of one note are apart (1 = a good tuner, 6 = a bar at midnight)
+    float hardness = 0;  // the felt: -1 .. +1, the colour of a softer or harder stroke at the same loudness
+    float dynamic = 1;   // how far soft and loud are apart
     float decay = 1;     // how long it sings
     float sympathy = 1;  // the open strings' answer
-    float knock = 1;     // keys, hammers, felt
-    float body = .62f;   // 0 strings only .. 1 all wood
-    float width = .7f;   // stereo
-    float soft = 0;      // left pedal: 0 .. 1, the hammer leaves the first string and plays with fresh felt
-    float strip = 0;     // a strip of felt between hammers and strings
+    float knock = 1;     // the wood under the tone
+    float action = 1;    // keys coming up, pedal
+    float width = 1;     // stereo
+    float soft = 0;      // left pedal
     float tone = 0;      // dB more or less at 5 kHz
-    float phantom = 1;   // the strings' stretching: the growl of hard bass notes
-    float age = 1;
+    float age = 1;       // no key like its neighbour
 };
-#include "Scale.h"
 class Piano {
-    struct Key { Modes m; Contact ct; float st = 0, pan = 0, damp = 1, vel = 0; bool held = false, on = false; Striker h; int strings = 3; double f0 = 0, B = 0, gain = 1, len = 1, mu = 1;
-        float dcx = 0, dcy = 0, la[2]{}, lb[2]{}, lc[2]{}, ls[2]{}, lg[2]{}; // phantom partials: two stretching modes
-        float nz = 0, nzk = 0, nzl = 0, nzm = 0, nzc = .1f, own[BLK]{}; Modes open; bool openOn = false; float openDamp = 1; int idle = 0, polls = 0; int &pollCount() { return polls; } };
-    std::unique_ptr<Key[]> k{ new Key[NK] }; Body body; Voicing vo; double fs = 48000; float dt = 1 / 48000.f, rest = 1; Rng rn, noise; Spread spread[2]; float bus[Body::ST][BLK]{}; float bodyG = 1, dirG = 1; int calm = 0;
+    static constexpr int PULSE = 24, SHORT = 6; static constexpr double SPLIT = 1600; // samples of a stroke for low and for high modes, both centred alike
+    struct Key { StereoModes m, kn; std::vector<const grand::Part *> of; std::vector<float> hz, kf; const grand::Key *g = nullptr; float damp = 1, trim = 1; bool held = false, on = false; int pulse = PULSE, kpulse = PULSE, polls = 0;
+        float hz2[2]{}, hzk[2]{}, f1[2][2]{}, f2[2][2]{}; StereoModes open; bool openOn = false; float openDamp = 1; int idle = 0; };
+    std::unique_ptr<Key[]> k{ new Key[NK] }; Voicing vo; double fs = 48000; float dt = 1 / 48000.f, rest = 1, win[2][PULSE]{}, c1[2]{}, c2[2]{}; Rng noise; double undo(double f, bool low) const { cplx a = 0; for (int j = 0; j < PULSE; j++) a += (double)win[low][j] * std::polar(1., -2 * PI * f / fs * j); return 1 / std::max(.35, std::abs(a)); } int calm = 0; double freq0[NK]{};
 public:
     float lv[NK]{}; // for the panel
-    const Body &board() const { return body; }
-    double freq(int m) const { return k[m - LO].f0; } double inharm(int m) const { return k[m - LO].B; } double level(int m) const { return k[m - LO].gain; }
-    void prepare(double rate, const Voicing &v = Voicing(), unsigned serial = 11) { fs = rate; dt = (float)(1 / rate); vo = v; rn = Rng(); rn.s = serial; BodySpec b;
-        b.serial = serial * 31 + 7; b.width = v.width; body.prepare(rate, b, [](double f) { return curveLog(scale::BOARD, std::log2(f)); }); bodyG = std::sqrt(v.body); dirG = std::sqrt(1 - v.body);
-        for (int i = 0; i < NK; i++) build(i);
-        spread[0].prepare(fs, 1.31, 2.9, 4.7); spread[1].prepare(fs, 1.53, 3.3, 5.3);
+    double freq(int m) const { return freq0[m - LO]; }
+    void prepare(double rate, const Voicing &v = Voicing(), unsigned serial = 11) { fs = rate; dt = (float)(1 / rate); vo = v; for (int a = 0; a < 2; a++) { const int n = a ? PULSE : SHORT, o = (PULSE - n) / 2; float w = 0; for (int j = 0; j < n; j++) w += win[a][o + j] = (float)(.5 - .5 * std::cos(2 * PI * (j + .5) / n)); for (float &x : win[a]) x /= w; }
+        const double band[2][2] = { { 3600, 7000 }, { 7500, 13000 } }; for (int a = 0; a < 2; a++) { c1[a] = (float)(1 - std::exp(-2 * PI * std::min(band[a][1], rate * .45) / rate)); c2[a] = (float)(1 - std::exp(-2 * PI * band[a][0] / rate)); }
+        for (int i = 0; i < NK; i++) build(i, serial);
         pedal(0.f); for (int i = 0; i < NK; i++) k[i].damp = k[i].openDamp = LO + i > LASTDAMPER ? 0.f : 1.f; }
-    void build(int i) { Key &q = k[i]; const int m = LO + i; q = Key(); const double x = m; Rng own; own.s = 9176u * (unsigned)(m + 3) + rn.s; for (int a = 0; a < 5; a++) own();
-        q.B = curveLog(scale::INHARM, x) * (1 + .06 * own() * vo.age); q.f0 = hz(m) * std::pow(2, (curve(scale::STRETCH, x) + .5 * own() * vo.age) / 1200);
-        q.len = curveLog(scale::LENGTH, x); q.mu = curveLog(scale::TENSION, x) / std::pow(2 * q.len * hz(m), 2); q.strings = m < scale::TWO ? 1 : m < scale::THREE ? 2 : 3; const int S = q.strings;
-        q.h.mass = curveLog(scale::HAMMER, x) / S * (1 + .03 * own() * vo.age); q.h.p = curve(scale::FELTP, x) - .3 * vo.strip; q.h.K = curveLog(scale::FELTK, x) / S * std::pow(6, vo.hardness) * std::pow(.45, vo.soft) * std::pow(.012, vo.strip) * (1 + .18 * own() * vo.age); q.h.loss = .25 + .35 * vo.strip;
-        const double x0 = curve(scale::STRIKE, x), wide = curve(scale::FELTWIDTH, x) * (1 + 1.2 * vo.strip) / q.len; q.st = (float)((x - LO) / (NK - 1) * (Body::ST - 1)); q.pan = (float)(std::clamp((x - 62) / 46, -1., 1.) * .42 * vo.width);
-        const double top = std::min(14500., fs * .42); int P = 0; while (P < 110 && partial(q.f0, q.B, P + 1) < top) P++;
-        auto shape = [&](int n) { const double a = n * PI * wide * .5; return std::sin(n * PI * x0) * (a > 1e-6 ? std::sin(a) / a : 1); };
-        // the strings, partial by partial, tied together at the bridge
-        double det[3]; for (int s = 0; s < 3; s++) det[s] = own() * vo.unison; { const double mean = S == 3 ? (det[0] + det[1] + det[2]) / 3 : S == 2 ? (det[0] + det[1]) / 2 : det[0]; for (double &d : det) d -= mean; }
-        const double cent = curve(scale::UNISON, x) * std::log(2.) / 1200, early = curveLog(scale::EARLY, x) / DB / vo.decay, late = curveLog(scale::LATE, x) / DB / vo.decay, xd = x0 * 1.12, dampD = curveLog(scale::DAMPER, x), softHit = 1 - vo.soft * .93;
-        struct Part { double f, loss; cplx g; double in, dmp; }; std::vector<Part> all; std::vector<cplx> sum((size_t)P); double openLoss[12]{}, openF[12]{}, openD[12]{}, openY[12]{}; int openN = 0;
-        for (int n = 1; n <= P; n++) { const double f = partial(q.f0, q.B, n), w = 2 * PI * f, air = late * (1 + (x < 72 ? 6 : std::max(1., 6 - (x - 72) * .28)) * std::pow(f / 5000, 1.4)); cplx y = body.admittance(f, q.st); y = cplx(std::clamp(y.real(), .45, 1.9), std::clamp(y.imag(), -.8, .8)); const double take = std::max(early * std::pow(n, .16) * (1 + std::pow(f / 8000, 1.5)) / (1 + std::pow(f / 6500, 2) * .4) - air * .5, .1); const cplx br = y * take / (double)S;
-            double sh[3], hit[3]; for (int s = 0; s < S; s++) { sh[s] = det[s] * cent * w; hit[s] = s == 0 && S > 1 ? softHit : 1; } const Unison u = couple(S, sh, air, br, hit); const double sg = (n & 1 ? 1 : -1) * shape(n) * std::pow(10, (curve(scale::AIR, std::log2(f)) + vo.tone * std::clamp((f - 700) / 4300, 0., 1.5)) / 20), dn = std::sin(n * PI * xd), dm = dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000);
-            for (int s = 0; s < u.n; s++) { all.push_back({ f + u.rate[s].imag() / (2 * PI), -u.rate[s].real(), u.gain[s] * sg, 1, dm }); sum[(size_t)n - 1] += u.gain[s] * sg; }
-            // the sideways swing: hardly touches the bridge, sings longest
-            const double side = .11 * (1 + .5 * own()); all.push_back({ f * (1 + .00012 * own() * vo.age), air + take * .05, cplx(0, side * S) * sg, 1, dm });
-            if (openN < 10 && f < 3400) { openF[openN] = f * (1 + det[0] * cent * .5); openLoss[openN] = air + take * .3; openD[openN] = dm; openY[openN] = .07 * take / S; openN++; } }
-        // how loud: the note at a medium stroke through strings, wood and air
-        tune(q, x0, wide, P); q.ct.start(q.h, 1.4f); const int L = (int)(.03 * fs); std::vector<float> F((size_t)L); q.ct.run(F.data(), L); double e = 0; const cplx pl = std::sqrt(.5 * (1 - q.pan)), pr = std::sqrt(.5 * (1 + q.pan));
-        for (int n = 1; n <= P; n++) { const double f = partial(q.f0, q.B, n); cplx s = 0; const cplx z = std::polar(1., -2 * PI * f / fs); cplx t = 1; for (int j = 0; j < L; j++) { s += t * (double)F[(size_t)j]; t *= z; if (j > 200 && F[(size_t)j] == 0) break; } cplx l, r; body.answer(f, q.st, l, r); l = l * (double)bodyG + pl * (double)dirG; r = r * (double)bodyG + pr * (double)dirG; const double ls = early * std::pow(n, .16); const double a = std::abs(s * sum[(size_t)n - 1]) * std::pow(10, curve(scale::EAR, std::log2(f)) / 20); e += a * a * (std::norm(l) + std::norm(r)) * .25 * (1 - std::exp(-2 * ls * .4)) / (2 * ls * .4); }
-        q.gain = std::pow(10, (curve(scale::LOUD, x) + scale::TRIM[i]) / 20) * .05 / std::sqrt(e + 1e-30);
-        q.m.size((int)all.size()); for (size_t a = 0; a < all.size(); a++) q.m.set((int)a, fs, all[a].f, all[a].loss, all[a].g * q.gain, all[a].in, all[a].dmp);
-        q.open.size(openN); for (int a = 0; a < openN; a++) q.open.set(a, fs, openF[a], openLoss[a], cplx(1), openY[a] / fs * vo.sympathy, openD[a]); if (LO + i > LASTDAMPER) for (auto &d : q.m.dmp) d = 0;
-        for (int a = 0; a < 2; a++) { const double fl = q.f0 * curve(scale::STRETCHMODE, x) * (a ? 2.03 : 1), r = std::exp(-PI * fl / 45 / fs); q.lc[a] = (float)(r * std::cos(2 * PI * fl / fs)); q.ls[a] = (float)(r * std::sin(2 * PI * fl / fs)); q.lg[a] = (float)((1 - r) * 5); }
-        q.nzc = (float)(1 - std::exp(-2 * PI * 420 / fs)); }
-    void tune(Key &q, double x0, double wide, int P) { q.ct.clear(fs); const double mm = q.mu * q.len * .5; for (int n = 1; n <= std::min(P, 100); n++) { const double a = n * PI * wide * .5; q.ct.mode(partial(q.f0, q.B, n), std::sin(n * PI * x0) * std::sin(a) / a, mm); } }
-    static float speed(float v) { return .42f * std::pow(5.2f / .42f, std::pow(std::clamp(v, 0.f, 1.f), .95f)); } // key velocity to m/s
-    void noteOn(int m, float v) { if (m < LO || m > HI) return; Key &q = k[m - LO]; q.held = q.on = true; q.vel = v; q.ct.start(q.h, speed(v)); q.nz += (.2f + 1.1f * v * v) * (.05f + .0009f * (float)std::max(0, m - 48)) * vo.knock; q.nzk = (float)std::exp(-1 / (.011 * fs)); calm = 0; }
-    void noteOff(int m) { if (m < LO || m > HI) return; Key &q = k[m - LO]; if (q.held && q.on) { q.nz += .006f * vo.knock; q.nzk = (float)std::exp(-1 / (.02 * fs)); } q.held = false; }
+    // the strongest mode of the ground tone sits beside its partial by some Hz: the tuner means that one
+    static double beside(const grand::Key *g) { double best = 0, r = 1; for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; if (P.n != 1) continue; for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const double e = (M.lr * M.lr + M.li * M.li + M.rr * M.rr + M.ri * M.ri) / M.loss; if (e > best) { best = e; r = P.ratio + M.shift / hz(g->midi); } } } return g->midi < 36 ? 1 : r; }
+    void build(int i, unsigned serial) { Key &q = k[i]; q = Key(); const int m = LO + i; const grand::Key *g = grand::KEY; for (const auto &x : grand::KEY) if (std::abs(x.midi - m) < std::abs(g->midi - m)) g = &x; q.g = g; const bool own = g->midi == m;
+        Rng r; r.s = 9176u * (unsigned)(m + 3) + serial; for (int a = 0; a < 5; a++) r(); const double f1 = hz(m) * std::pow(2, (curve(scale::STRETCH, m) + .7 * r() * vo.age) / 1200), up = hz(m) / hz(g->midi); freq0[i] = f1; const double base = f1 / beside(g);
+        const double shaken = own ? 0 : vo.age, dampD = curveLog(scale::DAMPER, m), xd = curve(scale::STRIKE, m) * 1.12; int n = 0; for (int p = 0; p < g->parts; p++) if (grand::PART[g->part + p].ratio * base < fs * .42) n += grand::PART[g->part + p].count;
+        q.m.size(n); q.open.size(std::min(10, (int)g->parts)); int at = 0, op = 0; std::vector<double> fs4; for (int p = 0; p < g->parts; p++) for (int a = 0; a < grand::PART[g->part + p].count; a++) fs4.push_back(grand::PART[g->part + p].ratio * base); auto lowV = [&](int a) { return fs4[std::min(fs4.size() - 1, (size_t)(a | 3))] < SPLIT; }; const double mid = .5 * (1 - vo.width);
+        for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; const double f = base * P.ratio; if (f >= fs * .42) break; const double lvl = std::pow(10, (1.3 * shaken * r() + vo.tone * std::clamp((f - 700) / 4300, 0., 1.5)) / 20), dn = std::sin(P.n * PI * xd), dm = LO + i > LASTDAMPER ? 0 : dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000), beat = up * (1 + .25 * shaken * r()); cplx big = 0; double bigA = 0, bigL = 1, bigR = 0;
+            for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const double ff = f + M.shift * beat, loss = M.loss * std::sqrt(up) * (1 + .12 * shaken * r()) / vo.decay; const cplx back = std::polar(lvl * undo(f, lowV(at)), -2 * PI * ff * (PULSE * .5 - .5) / fs), l0(M.lr, M.li), r0(M.rr, M.ri); const cplx l = (l0 * (1 - mid) + r0 * mid) * back, rr = (r0 * (1 - mid) + l0 * mid) * back; q.m.set2(at, fs, ff, loss, l, rr, dm); q.of.push_back(&P); q.hz.push_back((float)f); const double A = std::abs(l) + std::abs(rr); if (A > bigA) { bigA = A; big = l; bigL = std::abs(l) / A; bigR = std::abs(rr) / A; } at++; }
+            if (op < q.open.n && f < 3400 && bigA > 0) { const auto &M = grand::MODE[P.first]; (void)big; q.open.set2(op, fs, f, std::max(.3, M.loss * .5), cplx(bigL * 1.4), cplx(0, bigR * 1.4), dm); q.open.in[(size_t)op] = (float)(scale::SYMPATHY * vo.sympathy * curveLog(scale::EARLY, m) / DB / fs); op++; } }
+        for (int v = 0; v < q.m.nv; v++) { bool low = true; for (int a = v * 4; a < std::min(at, v * 4 + 4); a++) low &= q.hz[(size_t)a] < SPLIT; if (low) q.m.slow = v + 1; else break; }
+        // the wood stays where it is when the note moves
+        q.kn.size(g->knocks); for (int a = 0; a < g->knocks; a++) { const auto &K = grand::KNOCK[g->knock + a]; if (K.f >= fs * .42) continue; const cplx back = std::polar(undo(K.f, K.f < SPLIT && grand::KNOCK[g->knock + std::min(g->knocks - 1, a | 3)].f < SPLIT) * std::pow(10, 1.2 * shaken * r() / 20), -2 * PI * K.f * (PULSE * .5 - .5) / fs); q.kn.set2(a, fs, K.f * (1 + .01 * shaken * r()), K.loss, cplx(K.lr, K.li) * back, cplx(K.rr, K.ri) * back); q.kf.push_back(K.f); } q.kf.resize((size_t)g->knocks, 100); for (int v = 0; v < q.kn.nv; v++) { bool low = true; for (int a = v * 4; a < std::min(g->knocks + 0, v * 4 + 4); a++) low &= q.kf[(size_t)a] < SPLIT; if (low) q.kn.slow = v + 1; else break; }
+        q.trim = (float)std::pow(10, scale::TRIM[i] / 20); }
+    // which of the five measured strokes, as a broken number 0 .. 4 (below 0: softer than the softest)
+    static float layer(float v) { static constexpr Pt L[] = { { .283, 0 }, { .378, 1 }, { .535, 2 }, { .709, 3 }, { .882, 4 }, { 1, 4.55 } }; return v < .283f ? (v - .283f) / .11f : (float)curve(L, v); }
+    static float between(const float *g, float x) { const int a = std::clamp((int)std::floor(x), 0, 3); return g[a] + (g[a + 1] - g[a]) * (x - a); }
+    void noteOn(int m, float v) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float x = 3 + (layer(v) - 3) * vo.dynamic, c = std::clamp(x + vo.hardness * 1.6f - vo.soft * 1.1f, -1.6f, 4.8f);
+        // the level of the stroke, and its colour from another one if the felt is harder or softer
+        const float want = 40 * std::log10((.25f + .75f * v) / .782f) * vo.dynamic, even = want - (between(q.g->loud, c) - q.g->loud[3]) - vo.soft * 3; float gg[5];
+        for (int a = 0; a < q.m.n; a++) { const auto &P = *q.of[(size_t)a]; gg[0] = P.g3; gg[1] = P.g6; gg[2] = P.g9; gg[3] = 0; gg[4] = P.g15; q.m.in[(size_t)a] = std::pow(10.f, (between(gg, c) + even) / 20) * q.trim; }
+        float KL[5], KH[5]; for (int a = 0; a < 5; a++) KL[a] = q.g->kg[a * 2], KH[a] = q.g->kg[a * 2 + 1]; const float kl = std::pow(10.f, between(KL, x) / 20) * vo.knock * q.trim, kh = std::pow(10.f, (between(KH, c) + even * .5f) / 20) * vo.knock * q.trim; for (int a = 0; a < q.kn.n; a++) q.kn.in[(size_t)a] = q.kf[(size_t)a] < 520 ? kl : q.kf[(size_t)a] < 900 || c >= 3 ? kh : kh * std::pow(q.kf[(size_t)a] / 900, -(3 - c) * .55f); // soft felt does not click
+        for (int b = 0; b < 2; b++) { const int s = std::clamp((int)std::lround(c), 0, 4); q.hz2[b] += q.g->hiss[s * 2 * 2 + b * 2] * vo.knock * q.trim * scale::HISS[b]; q.hzk[b] = std::exp(-std::max(30.f, q.g->hiss[s * 4 + b * 2 + 1]) * dt); }
+        if (!q.held) { q.damp = 0; } /* the damper is up before the hammer arrives */
+        q.held = q.on = true; q.pulse = q.kpulse = 0; calm = 0; }
+    void noteOff(int m) { if (m < LO || m > HI) return; Key &q = k[m - LO]; if (q.held && q.on && vo.action > 0) for (int a = 0; a < q.kn.n; a++) if (q.kf[(size_t)a] < 1e4f) { q.kn.in[(size_t)a] = q.kf[(size_t)a] > 450 ? 0 : .04f * vo.action * (1 + .4f * (float)noise()); q.kpulse = 0; } q.held = false; }
     // way of the pedal 0..1; the felts let go between a quarter and three quarters of it
-    void pedal(float way) { const float f = std::clamp((.75f - way) * 2, 0.f, 1.f), was = rest; rest = f * f * f; if (was > .5f && rest < .5f) k[20].nz += .004f * vo.knock; }
+    void pedal(float way) { const float f = std::clamp((.75f - way) * 2, 0.f, 1.f); rest = f * f * f; }
     float target(int i) const { return LO + i > LASTDAMPER || k[i].held ? 0.f : rest; }
     int sounding() const { int n = 0; for (int i = 0; i < NK; i++) n += k[i].on; return n; }
+    // notes start exactly between two calls, whatever the block
     void render(float *L, float *R, int n) { while (n > 0) { const int N = std::min(n, BLK); part(L, R, N); L += N; R += N; n -= N; } }
 private:
-    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; for (auto &b : bus) std::fill(b, b + N, 0.f); float all[BLK]{}; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f);
-        for (int i = 0; i < NK; i++) { Key &q = k[i]; q.damp += (target(i) - q.damp) * gl; if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; busy = true; float F[BLK], y[BLK]{}; const bool hit = q.ct.on; if (hit) q.ct.run(F, N); q.m.run(hit ? F : nullptr, y, N, q.damp, dt); std::memcpy(q.own, y, sizeof y);
-            if (vo.phantom > 0 && LO + i < 64) { const float g = vo.phantom * scale::PHANTOM * std::min(1.f, (64 - (LO + i)) / 16.f); for (int j = 0; j < N; j++) { const float a2 = y[j] * y[j], s = a2 / (1 + 1.2f * std::sqrt(a2)), h = s - q.dcx + .995f * q.dcy; q.dcx = s; q.dcy = h; float o = .35f * h; for (int a = 0; a < 2; a++) { const float x = q.la[a] + h * q.lg[a], t = x * q.lc[a] - q.lb[a] * q.ls[a]; q.lb[a] = x * q.ls[a] + q.lb[a] * q.lc[a]; q.la[a] = t; o += t * (a ? .5f : 1.f); } y[j] += g * o; } }
-            for (int j = 0; j < N; j++) all[j] += y[j];
-            const float l = std::sqrt(.5f * (1 - q.pan)) * dirG, r = std::sqrt(.5f * (1 + q.pan)) * dirG; for (int j = 0; j < N; j++) { L[j] += y[j] * l; R[j] += y[j] * r; }
-            if (q.nz > 1e-7f) for (int j = 0; j < N; j++) { q.nzl += ((float)noise() * q.nz - q.nzl) * q.nzc; q.nzm += (q.nzl - q.nzm) * q.nzc; q.nz *= q.nzk; y[j] += q.nzm * scale::KNOCK; }
-            toBus(q.st, y, N); if (!hit && ++q.pollCount() % 16 == 0) { const float e = q.m.energy(); lv[i] = std::sqrt(e); if (e < 1e-13f && q.nz < 1e-7f) { q.on = false; lv[i] = 0; q.m.clear(); } } }
-        if (vo.sympathy > 0) for (int i = 0; i < NK; i++) { Key &q = k[i]; const float t = target(i); q.openDamp += (t - q.openDamp) * gl; if (q.open.n == 0) continue; if (t > .97f && !q.openOn) continue; float d[BLK], y[BLK]{}; const float g = 1 - q.openDamp; for (int j = 0; j < N; j++) d[j] = -(all[j] - (q.on ? q.own[j] : 0)) * g; q.openOn = true; q.open.run(d, y, N, q.openDamp, dt); if (t > .97f && ++q.idle > 16) { q.idle = 0; if (q.open.energy() < 1e-13f) { q.open.clear(); q.openOn = false; } } else if (!busy && ++q.idle > 64) { q.idle = 0; if (q.open.energy() > 1e-12f) busy = true; } toBus(q.st, y, N); const float l = std::sqrt(.5f * (1 - q.pan)) * dirG, r = std::sqrt(.5f * (1 + q.pan)) * dirG; for (int j = 0; j < N; j++) { L[j] += y[j] * l; R[j] += y[j] * r; } }
-        for (int j = 0; j < N; j++) { L[j] = spread[0].run(L[j]); R[j] = spread[1].run(R[j]); }
-        float bl[BLK]{}, br[BLK]{}; const float *p[Body::ST]; for (int a = 0; a < Body::ST; a++) p[a] = bus[a]; body.run(p, bl, br, N); for (int j = 0; j < N; j++) { L[j] += bl[j] * bodyG; R[j] += br[j] * bodyG; } calm = busy ? 0 : calm + N; }
-    void toBus(float st, const float *y, int N) { const int a = std::clamp((int)st, 0, Body::ST - 2); const float g = st - a; for (int j = 0; j < N; j++) { bus[a][j] += y[j] * (1 - g); bus[a + 1][j] += y[j] * g; } }
+    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f);
+        for (int i = 0; i < NK; i++) { Key &q = k[i]; q.damp += (target(i) - q.damp) * gl; if (q.damp < 1e-5f) q.damp = 0; if (!q.on) continue; busy = true; float l[BLK]{}, r[BLK]{}, d[2][BLK]{}, e[2][BLK]{};
+            const bool hit = q.pulse < PULSE, kh = q.kpulse < PULSE; if (hit) for (int j = 0; j < N && q.pulse < PULSE; j++) { d[0][j] = win[0][q.pulse]; d[1][j] = win[1][q.pulse++]; } if (kh) for (int j = 0; j < N && q.kpulse < PULSE; j++) { e[0][j] = win[0][q.kpulse]; e[1][j] = win[1][q.kpulse++]; }
+            q.m.run2(hit ? d[0] : nullptr, hit ? d[1] : nullptr, l, r, N, q.damp, dt); for (int j = 0; j < N; j++) all[j] += own[i][j] = .5f * (l[j] + r[j]);
+            if (kh) q.idle = 0;
+            if (q.kn.n && q.idle < fs * .8) { q.kn.run2(kh ? e[0] : nullptr, kh ? e[1] : nullptr, l, r, N, 0, dt); q.idle += N; if (q.idle >= fs * .8) q.kn.clear(); }
+            for (int b = 0; b < 2; b++) if (q.hz2[b] > 1e-7f) for (int j = 0; j < N; j++) { const float g = q.hz2[b] *= q.hzk[b]; float *s = l; for (int c = 0; c < 2; c++, s = r) { const float x = (float)noise() * g; q.f1[b][c] += (x - q.f1[b][c]) * c1[b]; q.f2[b][c] += (q.f1[b][c] - q.f2[b][c]) * c2[b]; s[j] += q.f1[b][c] - q.f2[b][c]; } }
+            for (int j = 0; j < N; j++) { L[j] += l[j]; R[j] += r[j]; }
+            if (!hit && ++q.polls % 16 == 0) { const float en = q.m.energy(); lv[i] = std::sqrt(en); if (en < 1e-13f && q.idle >= fs * .8) { q.on = false; lv[i] = 0; q.m.clear(); } } }
+        if (vo.sympathy > 0) for (int i = 0; i < NK; i++) { Key &q = k[i]; const float t = target(i); q.openDamp += (t - q.openDamp) * gl; if (t > .97f && !q.openOn) continue; float d[BLK]; const float g = 1 - q.openDamp; for (int j = 0; j < N; j++) d[j] = (all[j] - (q.on ? own[i][j] : 0)) * g; q.openOn = true; q.open.run2(d, d, L, R, N, q.openDamp, dt); if ((++q.polls & 31) == 0) { const float en = q.open.energy(); if (en < 1e-13f) { if (t > .97f) { q.open.clear(); q.openOn = false; } } else busy = true; } else if (calm == 0 && q.openOn && !busy) busy = q.open.energy() > 1e-13f; }
+        calm = busy ? 0 : calm + N; }
 };
 }
