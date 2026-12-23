@@ -14,5 +14,5 @@ Percussion: `Contact` + `Modes` with the ratios of the bar or skin + `Body`. Str
 (bow: friction, reed/lips/air jet: pressure). That driver belongs in here too, next to `Contact.h`.
 `src/Piano.h` shows how the parts go together.
 
-There is a second way in, and it is the one the grand uses: `tools/profile.py` takes a recording apart into resonances (pitch, loss, level and phase
+There is a second way in, and it is the one the grand uses: `tools/profile_.py` takes a recording apart into resonances (pitch, loss, level and phase
 left and right), `StereoModes` in `Modes.h` plays them. Best for everything that is struck or plucked. Judge a sound in a real piece, never in single notes only.

@@ -26,10 +26,10 @@ def one(a):
     for l in LAY: ys[l],sr=sf.read(f'{d}/{name}v{l}.flac',always_2d=True); ys[l]=np.pad(ys[l],((600,0),(0,0)))
     y=ys[REF]; f1,B=comb(y.mean(1),sr,m); os_={l:onset(ys[l].mean(1),sr) for l in LAY}; T=int(sr*min(9 if m<60 else 6 if m<80 else 3.5,(len(y)-os_[REF])/sr-.05)); parts=[]; n=0; tone=np.zeros((T,2))
     noise=np.abs(np.fft.rfft(y[-sr:].T*np.hanning(sr))).mean(0)/sr*4
-    while n<110:
+    while n<240:
         n+=1; f=f1*n*np.sqrt(1+B*n*n)
         if f>12500: break
-        bw=min(26.,.42*f1); L=int(sr/bw*1.9)|1; h=np.hanning(L+2)[1:-1]; h/=h.sum()
+        bw=min(26. if m<80 else 60.,.42*f1); L=int(sr/bw*1.9)|1; h=np.hanning(L+2)[1:-1]; h/=h.sum()
         c=demod(y,os_[REF],f,h,T); K=len(c); k0=int(np.ceil(L/D)); s=c[k0:]
         if np.abs(c).max()<5*noise[int(f)]*1.: continue
         use=min(len(s),int(sr*(6 if m<60 else 4 if m<80 else 2)/D)); P=max(8,use//3); s=s[:use]
@@ -37,7 +37,7 @@ def one(a):
         H=np.hstack([np.lib.stride_tricks.sliding_window_view(s[:,q],P).T for q in (0,1)]); U,sv,_=np.linalg.svd(H,full_matrices=False); best=None
         for r in (1,2,3):
             u=U[:,:r]; z=np.linalg.eigvals(np.linalg.pinv(u[:-1])@u[1:]); lz=np.log(np.abs(z)+1e-9)*sr/D; fz=np.angle(z)*sr/D/2/np.pi; ok=(np.abs(fz)<bw*.7)
-            lz=np.clip(-lz,.15,26 if m<72 else 55 if m<92 else 90)[ok]; fz=fz[ok]
+            lz=np.clip(-lz,.15,40 if m<72 else 110 if m<92 else 260)[ok]; fz=fz[ok]
             if not len(fz): continue
             G=np.array([basis(np.exp((-a_+2j*np.pi*b)/sr),h,K) for a_,b in zip(lz,fz)]).T
             lam=.02*np.linalg.norm(G,axis=0).mean(); A=np.linalg.lstsq(np.vstack([G,lam*np.eye(len(fz))]),np.vstack([c,np.zeros((len(fz),2))]),rcond=None)[0]; e=np.linalg.norm(c-G@A)/np.linalg.norm(c); e2=e*(1+.12*(r-1))
