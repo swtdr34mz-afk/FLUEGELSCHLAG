@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Microtuning: it plays in the scale of M1CR0 or any other MTS-ESP master in your project, every key and every sound. Held notes follow when the scale changes <!-- no-announce -->
 
 ## 1.2
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->

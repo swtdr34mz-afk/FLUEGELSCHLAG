@@ -5,6 +5,7 @@
 #include <atomic>
 #include "Player.h"
 #include "SwtdMidiLearn.h"
+#include "SwtdTuning.h"
 
 /* the parameters (their IDs never change after a release) */
 namespace fs {
@@ -72,6 +73,7 @@ public:
     std::atomic<int> program { 0 };
     juce::AudioProcessorValueTreeState apvts;
 private:
+    swtd::Tuning tuning;                                                /* M1CR0 or another MTS-ESP master sets the scale */
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
     void handle(const juce::MidiMessage &);
     void render(float *l, float *r, int n);

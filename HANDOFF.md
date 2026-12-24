@@ -31,3 +31,5 @@
 - Wandern: ein Teil jedes Teiltons läuft minimal schneller und zieht zur anderen Seite; beide starten zusammen exakt wie gemessen, sonst knackt der Anfang. Schimmer und Korpus werden vom Ton angestoßen, nie vom Hammer.
 
 **Offen:** Filz und linkes Pedal (CC 67 macht den Ton nur weicher, eigener Klang fehlt), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
+
+- MTS-ESP (24.12.2026): `swtd::Tuning tuning` in the processor, the engines read `tuned[key]` in semitones all the time. Check: target `TuningTest` (`-DSWTD_STANDARD=ON`, needs /usr/local/lib/libMTS.so, see build.yml). Not checked by hand: M1CR0 and this plugin together in a DAW.
