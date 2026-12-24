@@ -21,7 +21,7 @@ struct Voicing {
     float age = 1;       // no key like its neighbour
 };
 class Piano {
-    struct Key { StereoModes m, open, shine; bool glow = false; Onset at; std::vector<const grand::Part *> of; std::vector<float> shaken; std::vector<double> mf, ml; float decay = 1, answer = 1; float mine[64]{}; int near = 0; float old = 0, oldTo = 0; const grand::Key *g = nullptr; float damp = 1, trim = 1, right = 1, openDamp = 1; bool held = false, on = false, openOn = false; int polls = 0, looks = 0; };
+    struct Key { StereoModes m, open, shine; bool glow = false; Onset at; std::vector<const grand::Part *> of; std::vector<float> shaken; std::vector<double> mf, ml; float decay = 1, answer = 1; float mine[64]{}; int near = 0; float old = 0, oldTo = 0; const grand::Key *g = nullptr; float damp = 1, trim = 1, right = 1, top = 0, topTo = 0, tl = 0, tr = 0, openDamp = 1; bool held = false, on = false, openOn = false; int polls = 0, looks = 0; };
     std::unique_ptr<Key[]> k{ new Key[NK] }; Voicing vo; double fs = 48000; float dt = 1 / 48000.f, rest = 1; static constexpr int SHINE = 8; Rng noise; int calm = 0; float toneE = 0, haloE = 0, haloG = 1; static constexpr float HALO = .40f; /* the open strings at most: 8 dB under the tone */ double freq0[NK]{};
 public:
     float lv[NK]{}; int hits[NK]{}; // for the panel
@@ -55,6 +55,9 @@ public:
     // which of the five measured strokes, as a broken number 0 .. 4
     static bool sways(const grand::Part &P) { return P.n > 0 && P.n <= 14 && P.ratio > .9 && std::fabs(P.ratio / P.n - 1) < .08; }
     static float layer(float v) { static constexpr Pt L[] = { { .02, 0 }, { .13, .25 }, { .315, 1 }, { .476, 2 }, { .709, 3 }, { .965, 4 }, { 1, 4.1 } }; return (float)curve(L, v); }
+    // The upper half under a hard hand: the measured hammer is a hard one, its glassy top sounds like a box with samples. Here the felt stays
+    // rounder (the colour of a hard stroke grows more slowly, its level does not) and the highs above 4 kHz close a little, most on the hardest
+    static constexpr float FELTED = .5f, CLOSED = 5.f; static float upper(int m) { const float x = std::clamp((m - 52) / 14.f, 0.f, 1.f); return x * x * (3 - 2 * x); }
     static float between(const float *g, float x) { const int a = std::clamp((int)std::floor(x), 0, 3); return g[a] + (g[a + 1] - g[a]) * (x - a); }
     const Voicing &voicing() const { return vo; }
     // live: felt, touch and left pedal count from the next stroke, so does the length of the tone; the open strings at once
@@ -64,7 +67,9 @@ public:
     // under the pedal: bass notes nobody holds any more, near the new one, fade as if the felt brushed them
     void tidy(int m, float how) { for (int i = 0; i < NK && LO + i < 56; i++) if (LO + i != m && k[i].on && !k[i].held) k[i].oldTo = .19f * how; }
     // cut: how far the ground tones of this note step back
-    void noteOn(int m, float v, float cut = 0) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float c = std::clamp(3 + (layer(v) - 3) * vo.dynamic + vo.hardness * 1.6f - vo.soft * 1.1f, 0.f, 4.15f);
+    void noteOn(int m, float v, float cut = 0) { if (m < LO || m > HI) return; Key &q = k[m - LO]; v = std::clamp(v, .01f, 1.f); const float up = upper(m), hit = 3 + (layer(v) - 3) * vo.dynamic, round = hit > 2 ? 2 + (hit - 2) * (1 - (1 - FELTED) * up) : hit;
+        const float c = std::clamp(round + vo.hardness * 1.6f - vo.soft * 1.1f + .10f * up * vo.age * (float)noise(), 0.f, 4.15f);
+        q.topTo = std::pow(10.f, -up * (1.f + CLOSED * std::clamp((hit - 1.2f) / 2.2f, 0.f, 1.f)) / 20) - 1; if (!q.on) { q.top = q.topTo; q.tl = q.tr = 0; }
         // the level of the stroke; its colour may come from a softer or harder one
         const float want = 40 * std::log10((.25f + .75f * v) / .782f) * vo.dynamic - vo.soft * 3, gain = std::pow(10.f, (want - (between(q.g->loud, c) - q.g->loud[3])) / 20) * q.trim;
         // no two strokes are alike: every partial a hair softer or louder. Partial and companions together, so the start stays silent
@@ -85,9 +90,9 @@ public:
     int sounding() const { int n = 0; for (int i = 0; i < NK; i++) n += k[i].on; return n; }
     void render(float *L, float *R, int n) { while (n > 0) { const int N = std::min(n, BLK); part(L, R, N); L += N; R += N; n -= N; } }
 private:
-    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f), land = 1 - std::exp(-(float)N * dt / .035f); /* a damper leaves at once, but its felt settles softly */
+    void part(float *L, float *R, int N) { std::fill(L, L + N, 0.f); std::fill(R, R + N, 0.f); if (calm > (int)(5 * fs)) return; float all[BLK]{}, own[NK][BLK]; bool busy = false; const float gl = 1 - std::exp(-(float)N * dt / .012f), land = 1 - std::exp(-(float)N * dt / .035f), kt = dt / .003f, ks = 1 - std::exp(-2 * (float)PI * 4000 * dt); /* a damper leaves at once, but its felt settles softly */
         for (int i = 0; i < NK; i++) { Key &q = k[i]; { const float t = target(i); q.damp += (t - q.damp) * (t > q.damp ? land : gl); } if (q.damp < 1e-5f) q.damp = 0; if (!q.on) { if (q.glow) { float l[BLK]{}, r[BLK]{}; q.shine.run2(nullptr, l, r, N, q.damp, dt); for (int j = 0; j < N; j++) { L[j] += l[j]; R[j] += r[j]; } busy = true; if (++q.polls % 16 == 0 && q.shine.energy() < 1e-13f) { q.glow = false; q.shine.clear(); } } continue; } q.old += (q.oldTo - q.old) * gl * .15f; busy = true; float l[BLK]{}, r[BLK]{};
-            q.m.run2(nullptr, l, r, N, std::max(q.damp, q.old), dt); if (q.at.on()) q.at.run(l, r, N); for (int j = 0; j < N; j++) { all[j] += own[i][j] = .5f * (l[j] + r[j]); L[j] += l[j]; R[j] += r[j]; }
+            q.m.run2(nullptr, l, r, N, std::max(q.damp, q.old), dt); if (q.at.on()) q.at.run(l, r, N); if (q.topTo < -.001f || q.top < -.001f) for (int j = 0; j < N; j++) { q.top += (q.topTo - q.top) * kt; q.tl += (l[j] - q.tl) * ks; q.tr += (r[j] - q.tr) * ks; l[j] += q.top * (l[j] - q.tl); r[j] += q.top * (r[j] - q.tr); } for (int j = 0; j < N; j++) { all[j] += own[i][j] = .5f * (l[j] + r[j]); L[j] += l[j]; R[j] += r[j]; }
             if (vo.sympathy > 0) { float d[BLK]; const float g = std::min(2.f, vo.sympathy); for (int j = 0; j < N; j++) d[j] = own[i][j] * g; q.shine.run2(d, L, R, N, q.damp, dt); q.glow = true; } else if (q.glow) q.shine.run2(nullptr, L, R, N, q.damp, dt);
             if (++q.polls % 16 == 0) { const float en = q.m.energy(); lv[i] = std::sqrt(en); if (en < 1e-13f && !q.at.on()) { q.on = false; lv[i] = 0; q.m.clear(); } } }
         // the open strings: only keys that do not sound themselves answer (a played string is there already). They are summed apart, so
