@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Every key is there in mono too: on a phone or a club system some notes were up to 7 dB quieter than their neighbours. In stereo next to nothing changes.
 
 ## 1.1
 - A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.

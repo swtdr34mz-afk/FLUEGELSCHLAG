@@ -28,6 +28,7 @@
 - STRINGS: nur echte Teiltöne dürfen offene Saiten sein (Holzrumpeln unter dem Grundton brummte sonst im Cluster mit), gespielte Tasten antworten nicht doppelt, die mitschwingenden Saiten bleiben hinter dem Ton (`HALO` in `src/Piano.h`). Cluster immer mitprüfen.
 - Ausgang (`OUT` in `src/Player.h`) so leise, dass der Begrenzer beim Spielen nie arbeitet: zehn Finger mit voller Kraft und Pedal rund -4,5 dBFS. VOLUME wirkt hinter SAG.
 - Loslassen: `DAMPER` in `src/Scale.h` und `land` in `src/Piano.h` sind an den Yamaha-Aufnahmen abgeglichen (mittleres C: -8 dB nach 0,1 s, rund -20 nach 0,2 s, -30 nach 0,4 s). Schneller klingt abgehackt. Wer DAMPER ändert, muss `oldTo` (CLEAN UP) mitziehen.
+- Mono: Tasten, deren rechte Seite gegen die linke drückte, sind rechts als Ganzes umgepolt (`side()` in `src/Piano.h`). Nie einzelne Teiltöne umpolen: ihre Anschläge heben sich am Start nur gemeinsam auf, sonst knackt es. `src/Trim.h` ist danach nachgezogen.
 - Wandern: ein Teil jedes Teiltons läuft minimal schneller und zieht zur anderen Seite; beide starten zusammen exakt wie gemessen, sonst knackt der Anfang. Schimmer und Korpus werden vom Ton angestoßen, nie vom Hammer.
 
 **Offen:** Filz und linkes Pedal (CC 67 macht den Ton nur weicher, eigener Klang fehlt), Loslassgeräusch der Dämpfer, evtl. eigener Flügel als zweites Instrument (Aufnahme mit Mikrofonen nötig). Kern nach swtd-common, sobald der Klang abgenommen ist.
