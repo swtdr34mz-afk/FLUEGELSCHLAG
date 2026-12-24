@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
 
 ## 1.1
 - A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.

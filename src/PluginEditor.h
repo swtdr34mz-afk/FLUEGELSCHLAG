@@ -8,6 +8,7 @@
 #include "SwtdKofi.h"
 #include "SwtdHelp.h"
 #include "SwtdWelcome.h"
+#include "../common/SwtdPicture.h"
 
 namespace fs_ui {
 class Panel;
@@ -93,5 +94,6 @@ private:
     std::unique_ptr<swtd::Tips> tips; std::unique_ptr<swtd::ValueEntry> values; std::unique_ptr<welcome::Card> card;
     double wanted() const;
     FluegelschlagProcessor &proc; bool ready = false;
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FluegelschlagEditor)
 };
