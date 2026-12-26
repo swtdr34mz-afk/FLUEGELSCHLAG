@@ -4,6 +4,12 @@
 - The upper half played hard is rounder: the felt stays softer and the glassy top is gone. Soft notes and the low register are untouched, and hard strokes are as loud as before. FELT turned up brings the bite back.
 - Every key is there in mono too: on a phone or a club system some notes were up to 7 dB quieter than their neighbours. In stereo next to nothing changes.
 
+## 1.3
+- Microtuning: it plays in the scale of M1CR0 or any other MTS-ESP master in your project, every key and every sound. Held notes follow when the scale changes <!-- no-announce -->
+
+## 1.2
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+
 ## 1.1
 - A released key rings on like in a real grand: the damper slows the string instead of cutting it off. Scales flow, staccato breathes.
 - The grand has a body: the sound runs to and fro in the case, high notes leave their reflections behind. STAGE sets how much.

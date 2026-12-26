@@ -62,7 +62,7 @@ void FluegelschlagProcessor::prepareToPlay(double sr, int block)
 }
 void FluegelschlagProcessor::handle(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn()) player.noteOn(m.getNoteNumber(), m.getFloatVelocity());
+    if (m.isNoteOn()) { if (!tuning.skips(m.getNoteNumber())) player.noteOn(m.getNoteNumber(), m.getFloatVelocity()); }
     else if (m.isNoteOff()) player.noteOff(m.getNoteNumber());
     else if (m.isController() && m.getControllerNumber() == 64) player.pedal((float)m.getControllerValue() / 127.0f);
     else if (m.isController() && m.getControllerNumber() == 67) { soft = (float)m.getControllerValue() / 127.0f; player.setVoicing(voicing()); }
@@ -74,7 +74,7 @@ void FluegelschlagProcessor::render(float *l, float *r, int n)
 }
 void FluegelschlagProcessor::processBlock(juce::AudioBuffer<float> &buf, juce::MidiBuffer &midi)
 {
-    juce::ScopedNoDenormals nd;
+    juce::ScopedNoDenormals nd; tuning.update(); player.grand().tuned = tuning.semis;
     const int n = buf.getNumSamples();
     if (L.empty()) return;
     /* in pieces of the buffer's size: a host may send more than it announced, and nothing is allocated here */
