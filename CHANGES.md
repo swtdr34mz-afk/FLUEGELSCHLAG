@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.4
 - The upper half played hard is rounder: the felt stays softer and the glassy top is gone. Soft notes and the low register are untouched, and hard strokes are as loud as before. FELT turned up brings the bite back.
 - Every key is there in mono too: on a phone or a club system some notes were up to 7 dB quieter than their neighbours. In stereo next to nothing changes.
 
