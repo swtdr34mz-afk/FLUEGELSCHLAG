@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- In tune with itself: on some keys one string was off and a foreign tone rang close beside the note, most of all on the B and C in the octave above middle C and the G after them (MIDI notes 71, 72 and 79). It came from the grand that was measured. Every key is checked now, touch and colour stay as they were
 
 ## 1.4
 - The upper half played hard is rounder: the felt stays softer and the glassy top is gone. Soft notes and the low register are untouched, and hard strokes are as loud as before. FELT turned up brings the bite back.
