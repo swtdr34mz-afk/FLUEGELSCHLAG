@@ -25,6 +25,7 @@
 - Einzeltöne UND echte Einspielungen prüfen (Pianisten-MIDIs unter NC-Lizenz nicht ins Repo).
 
 - STRINGS: nur echte Teiltöne dürfen offene Saiten sein (Holzrumpeln unter dem Grundton brummte sonst im Cluster mit), gespielte Tasten antworten nicht doppelt, die mitschwingenden Saiten bleiben hinter dem Ton (`HALO` in `src/Piano.h`). Cluster immer mitprüfen.
+- Stimmung (2.1.2027, Meldung #559): der vermessene Flügel hatte selbst Fehler, und jede gemessene Taste gilt für drei. `src/Tuner.h` (auch in GRAIN PIANO, dort `dsp/grand/`) zieht beim Bauen verstimmte Saiten heran und lässt fremde Töne dicht neben einem Teilton mit dem Anschlag ausklingen (Abklingen kürzen, nie den Pegel: sonst knackt der Start). Maß: Schwankung des Grundtons je Taste, alt bis 8,7 Cent, jetzt unter 3; Test in `tools/fl_engine_test.cpp`.
 - Ausgang (`OUT` in `src/Player.h`) so leise, dass der Begrenzer beim Spielen nie arbeitet: zehn Finger mit voller Kraft und Pedal rund -4,5 dBFS. VOLUME wirkt hinter SAG.
 - Loslassen: `DAMPER` in `src/Scale.h` und `land` in `src/Piano.h` sind an den Yamaha-Aufnahmen abgeglichen (mittleres C: -8 dB nach 0,1 s, rund -20 nach 0,2 s, -30 nach 0,4 s). Schneller klingt abgehackt. Wer DAMPER ändert, muss `oldTo` (CLEAN UP) mitziehen.
 - Mono: Tasten, deren rechte Seite gegen die linke drückte, sind rechts als Ganzes umgepolt (`side()` in `src/Piano.h`). Nie einzelne Teiltöne umpolen: ihre Anschläge heben sich am Start nur gemeinsam auf, sonst knackt es. `src/Trim.h` ist danach nachgezogen.

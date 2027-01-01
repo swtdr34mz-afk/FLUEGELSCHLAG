@@ -11,6 +11,7 @@ using namespace core;
 constexpr int LO = 21, HI = 108, NK = HI - LO + 1, BLK = 32, LASTDAMPER = 89;
 #include "Grand.h"
 #include "Scale.h"
+#include "Tuner.h"
 struct Voicing {
     float hardness = 0;  // the felt: -1 .. +1, the colour of a softer or harder stroke at the same loudness
     float dynamic = 1;   // how far soft and loud are apart
@@ -35,11 +36,11 @@ public:
         Rng r; r.s = 9176u * (unsigned)(m + 3) + serial; for (int a = 0; a < 5; a++) r(); const double f1 = hz(m) * std::pow(2, (curve(scale::STRETCH, m) + .35 * r() * vo.age) / 1200), up = hz(m) / hz(g->midi), base = f1 / g->tune; freq0[i] = f1;
         const double shaken = own ? 0 : vo.age, dampD = curveLog(scale::DAMPER, m) * (m < 40 ? 1.25 : 1), xd = curve(scale::STRIKE, m) * 1.12, mid = .5 * (1 - vo.width); int n = 0; for (int p = 0; p < g->parts; p++) if (grand::PART[g->part + p].ratio * base < fs * .42) n += grand::PART[g->part + p].count + (sways(grand::PART[g->part + p]) ? 1 : 0);
         q.right = side(*g); q.m.size(n); q.open.size(std::min(10, (int)g->parts)); q.shine.size(SHINE); int at = 0, op = 0, sh = 0; const double sway = curve(scale::SWAY, m);
-        for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; const double f = base * P.ratio; if (f >= fs * .42) continue; const double dn = std::sin(P.n * PI * xd), dm = LO + i > LASTDAMPER ? 0 : dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000), beat = up * (1 + .2 * shaken * r()); double bigA = 0, bigL = 1, bigR = 0;
+        for (int p = 0; p < g->parts; p++) { const auto &P = grand::PART[g->part + p]; const double f = base * P.ratio; if (f >= fs * .42) continue; const double dn = std::sin(P.n * PI * xd), dm = LO + i > LASTDAMPER ? 0 : dampD * (.3 + 1.1 * dn * dn) * (1 + f / 5000), beat = up * (1 + .2 * shaken * r()); double bigA = 0, bigL = 1, bigR = 0; if (p == 0) tuner.listen(*g, base, up, m);
             int best = 0; { double b = 0; for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const double e = std::hypot(M.lr, M.li) + std::hypot(M.rr, M.ri); if (e > b) { b = e; best = a; } } }
-            for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const cplx l0(M.lr, M.li), r0(M.rr * q.right, M.ri * q.right); cplx l = (l0 * (1 - mid) + r0 * mid) , rr = (r0 * (1 - mid) + l0 * mid); const double A = std::abs(l) + std::abs(rr); const double lastLoss = std::max((double)M.loss, m > 72 ? .12 * curveLog(scale::EARLY, m) / DB : 0.) * std::sqrt(up) * (1 + .1 * shaken * r()); if (a == best && sways(P)) { // the tone wanders: a part of the partial turns a little faster than the rest and pulls to the other side. Both together start exactly as measured
-                    const double df = (.38 + .1 * P.n) * (1 + .3 * r()) * (r() > 0 ? 1 : -1); q.m.set2(at, fs, f + M.shift * beat + df, lastLoss, l * sway, rr * -sway, dm); q.mf.push_back(f + M.shift * beat + df); q.ml.push_back(lastLoss); q.of.push_back(&P); at++; l *= 1 - sway; rr *= 1 + sway; }
-                q.m.set2(at, fs, f + M.shift * beat, lastLoss, l, rr, dm); q.mf.push_back(f + M.shift * beat); q.ml.push_back(lastLoss); q.of.push_back(&P); if (A > bigA) { bigA = A; bigL = std::abs(l) / A; bigR = std::abs(rr) / A; } at++; }
+            for (int a = 0; a < P.count; a++) { const auto &M = grand::MODE[P.first + a]; const cplx l0(M.lr, M.li), r0(M.rr * q.right, M.ri * q.right); cplx l = (l0 * (1 - mid) + r0 * mid) , rr = (r0 * (1 - mid) + l0 * mid); const double A = std::abs(l) + std::abs(rr), fm = tuner.pitch(f + M.shift * beat, M.loss); const double lastLoss = std::max(tuner.loss(P.n, f + M.shift * beat, M.loss), m > 72 ? .12 * curveLog(scale::EARLY, m) / DB : 0.) * std::sqrt(up) * (1 + .1 * shaken * r()); if (a == best && sways(P)) { // the tone wanders: a part of the partial turns a little faster than the rest and pulls to the other side. Both together start exactly as measured
+                    const double df = (.38 + .1 * P.n) * (1 + .3 * r()) * (r() > 0 ? 1 : -1); q.m.set2(at, fs, fm + df, lastLoss, l * sway, rr * -sway, dm); q.mf.push_back(fm + df); q.ml.push_back(lastLoss); q.of.push_back(&P); at++; l *= 1 - sway; rr *= 1 + sway; }
+                q.m.set2(at, fs, fm, lastLoss, l, rr, dm); q.mf.push_back(fm); q.ml.push_back(lastLoss); q.of.push_back(&P); if (A > bigA) { bigA = A; bigL = std::abs(l) / A; bigR = std::abs(rr) / A; } at++; }
             if (op < q.open.n && f < 3400 && P.n > 0 && P.ratio > .9 && std::fabs(P.ratio / P.n - 1) < .06 && bigA > 0) { /* only true partials of the string: what the wood hums below them is no string */ q.open.set2(op, fs, f, std::max(m > 80 ? 3. : 1., grand::MODE[P.first].loss * .6), cplx(bigL * 1.4), cplx(0, bigR * 1.4), dm); q.of0.push_back(f); q.open.in[(size_t)op] = (float)(scale::SYMPATHY * curveLog(scale::EARLY, m) / DB / fs); op++; } }
         // the short ends of the strings between bridge and plate: no hammer strikes them, the damper calms them only by way of the string. The note itself wakes them, they shimmer on
         for (int a = 0, last = 0; a < (int)q.of.size() && sh < SHINE; a++) { const auto &P = *q.of[(size_t)a]; const double f = q.mf[(size_t)a]; if (P.n < 1 || P.n == last || f < 1700 || f > 9500 || f > fs * .4) continue; if (P.n > last + 0) last = P.n; const double d = (.7 + 1.1 * std::fabs(r())) * (r() > 0 ? 1 : -1), loss = 1.5 + f / 4500, x = PI * r(), y = PI * r(); q.shine.set2(sh, fs, f + d, loss, cplx(std::cos(x), std::sin(x)), cplx(std::cos(y), std::sin(y)), LO + i > LASTDAMPER ? 0 : 5); q.sf.push_back(f + d); q.shine.in[(size_t)sh] = (float)(2 * std::hypot(loss, 2 * PI * d) / fs * scale::SHINE); sh++; }
@@ -48,6 +49,7 @@ public:
         { for (int p = 1; p < 64; p++) { bool c = false; for (int a = 0; a < g->count && !c; a++) c = grand::SHORT[g->shorts + a].n == p; if (!c) { bool is = false; for (int x = 0; x < g->parts; x++) is |= grand::PART[g->part + x].n == p; if (is) break; } q.near = p + 1; } } q.at.size(g->count, fs); q.shaken.assign((size_t)g->count, 0.f);
         for (int a = 0; a < g->count; a++) { const auto &S = grand::SHORT[g->shorts + a]; const double f = S.n ? S.f * base : S.f * up; q.at.set(a, f, S.loss * up); q.af.push_back(f); q.shaken[(size_t)a] = f < fs * .45 ? 1.f : 0.f; }
         q.trim = (float)std::pow(10, scale::TRIM[i] / 20); }
+    Tuner tuner; // while the keys are built
     // Left and right were measured in two places, and some keys reached them pushing against each other: added up (a phone, a club) they nearly
     // vanished. Such a key is turned over on the right, all of it: neither ear can tell. Never single partials: their build-ups only
     // cancel together at the start, it would click.
@@ -56,7 +58,7 @@ public:
         double both = 0, all = 0; for (const auto &x : a) for (const auto &y : a) { const cplx k = 1. / cplx(x.loss + y.loss + .7, -2 * PI * (x.f - y.f)); both += (x.l * std::conj(y.r) * k).real(); all += .5 * ((x.l * std::conj(y.l) + x.r * std::conj(y.r)) * k).real(); }
         return both < -.1 * all ? -1.f : 1.f; }
     // which of the five measured strokes, as a broken number 0 .. 4
-    static bool sways(const grand::Part &P) { return P.n > 0 && P.n <= 14 && P.ratio > .9 && std::fabs(P.ratio / P.n - 1) < .08; }
+    static bool sways(const grand::Part &P) { return Tuner::partial(P); }
     static float layer(float v) { static constexpr Pt L[] = { { .02, 0 }, { .13, .25 }, { .315, 1 }, { .476, 2 }, { .709, 3 }, { .965, 4 }, { 1, 4.1 } }; return (float)curve(L, v); }
     // The upper half under a hard hand: the measured hammer is a hard one, its glassy top sounds like a box with samples. Here the felt stays
     // rounder (the colour of a hard stroke grows more slowly, its level does not) and the highs above 4 kHz close a little, most on the hardest
